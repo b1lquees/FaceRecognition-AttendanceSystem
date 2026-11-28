@@ -117,7 +117,7 @@ def main():
                       KIOSK_MODE="0", FLASK_SECRET_KEY="load-test-key",
                       LOG_LEVEL="WARNING")  # no audit line for each of the logins
     logging.getLogger("waitress.queue").setLevel(logging.ERROR)  # nor "queue depth" notes
-    os.environ.pop("APP_ENV", None)  # plain http here, so not the https-only production cookie
+    os.environ["APP_ENV"] = "development"  # plain http here: not the https-only cookie
     sys.path.insert(0, str(ROOT))
 
     from waitress import serve

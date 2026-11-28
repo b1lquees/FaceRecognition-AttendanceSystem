@@ -6,8 +6,6 @@ import secrets
 import time
 from ipaddress import ip_address
 
-import cv2
-import numpy as np
 from flask import Blueprint, current_app, jsonify, render_template, request, session
 
 from .. import arcface
@@ -310,14 +308,10 @@ def recognize():
     except (binascii.Error, ValueError):
         return jsonify({"error": "'image' is not valid base64"}), 400
 
-    nparr = np.frombuffer(image_bytes, np.uint8)  # the compressed jpeg viewed as an array of bytes
-    frame = cv2.imdecode(nparr, cv2.IMREAD_COLOR)  # decompressed into a pixel matrix
-    if frame is None:  # imdecode returns None rather than raising when the bytes aren't an image
+    # decompressed into an RGB pixel matrix, after checking its size from the header
+    rgb_frame = arcface.decode(image_bytes)
+    if rgb_frame is None:
         return jsonify({"error": "could not decode the image"}), 400
-
-    # opencv stores colours as BGR while ArcFace (and the liveness model) expect RGB, so
-    # reverse the last dimension. ascontiguousarray copies it into one solid block of memory.
-    rgb_frame = np.ascontiguousarray(frame[:, :, ::-1])
 
     # every face in the frame, surest first: its box and its 5 landmarks (eyes, nose, mouth)
     try:

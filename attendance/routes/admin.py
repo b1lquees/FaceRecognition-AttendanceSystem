@@ -166,7 +166,10 @@ def link(user_id):
     raw = request.form.get("student_id", "")
     # an empty selection means "unlink", which has to stay possible -- an admin who links
     # the wrong person needs a way back that is not editing the database by hand
-    student_id = int(raw) if raw.isdigit() else None
+    if raw and not (raw.isascii() and raw.isdigit()):  # "²".isdigit() is True, int("²") fails
+        flash("That account could not be updated.", "error")
+        return redirect(url_for("admin.users"))
+    student_id = int(raw) if raw else None
 
     if link_user_to_student(user_id, student_id):
         audit("account.linked", target_id=user_id, student_id=student_id or "none")

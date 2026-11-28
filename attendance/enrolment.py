@@ -15,7 +15,6 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
-import cv2
 import numpy as np
 
 from . import arcface
@@ -115,7 +114,7 @@ def validate_name(name):
 
     if not name:
         raise EnrolmentError("A name is required.")
-    if not NAME_PATTERN.match(name):
+    if not NAME_PATTERN.fullmatch(name):
         raise EnrolmentError(
             "Name must start with a letter or number and use only letters, numbers, "
             "spaces, dots, apostrophes and hyphens (up to 64 characters)."
@@ -147,12 +146,9 @@ def encode_photo(data, filename=""):
 
     # decoded rather than trusted by extension or content-type, both of which are just
     # claims made by whoever uploaded the file
-    array = np.frombuffer(data, np.uint8)
-    bgr = cv2.imdecode(array, cv2.IMREAD_COLOR)
-    if bgr is None:
-        raise EnrolmentError(f"{label}: not a readable image.")
-
-    rgb = np.ascontiguousarray(bgr[:, :, ::-1])
+    rgb = arcface.decode(data)
+    if rgb is None:
+        raise EnrolmentError(f"{label}: not a readable image of a sensible size.")
     try:
         faces = arcface.detect(rgb)  # each face's box and 5 landmarks
     except arcface.ArcFaceUnavailable as error:

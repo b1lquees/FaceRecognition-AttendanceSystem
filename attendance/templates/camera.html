@@ -232,6 +232,10 @@
         inFlight = true;
 
         try {
+            // the camera's own shape, at most 640 on the long side, so frames are never squashed
+            const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+            canvas.width = Math.round(video.videoWidth * scale);
+            canvas.height = Math.round(video.videoHeight * scale);
             const context = canvas.getContext("2d");
             context.drawImage(video, 0, 0, canvas.width, canvas.height);
             // toDataURL gives "data:image/jpeg;base64,...." -- a text form of the image,

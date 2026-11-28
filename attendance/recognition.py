@@ -7,12 +7,15 @@ and the set of known faces would be frozen for the life of the process, so enrol
 someone new would mean restarting the server.
 """
 
+import logging
 import os
 from pathlib import Path
 
 import numpy as np
 
 from .config import env_path
+
+logger = logging.getLogger(__name__)
 
 # recognition.py lives in attendance/, so the project root is one level up
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -74,7 +77,7 @@ def load_known_encodings(path=None):
         # the cache is gitignored (it holds real face data) so it will not exist on CI or
         # in a fresh clone. an empty dict keeps everything importable and identify_face
         # testable -- everyone simply comes back as "Unknown".
-        print(f"{path} not found - no known faces loaded (expected in CI/testing)")
+        logger.info("%s not found - no known faces loaded (expected in CI/testing)", path)
         return {}
 
     # allow_pickle=False is the entire point of the format change. numpy will happily
@@ -87,15 +90,16 @@ def load_known_encodings(path=None):
     if len(vectors) and vectors.shape[1] != ENCODING_LENGTH:
         # an encodings.npz from before the switch to ArcFace: 128 dlib numbers per face, which
         # cannot be compared with 512 ArcFace ones. Treated as empty rather than crashing.
-        print(f"{path} holds {vectors.shape[1]}-number encodings, not {ENCODING_LENGTH}: "
-              "run python scripts/build_encodings.py to rebuild it")
+        logger.warning("%s holds %d-number encodings, not %d: run python "
+                       "scripts/build_encodings.py to rebuild it",
+                       path, vectors.shape[1], ENCODING_LENGTH)
         return {}
 
     grouped = {}
     for name, vector in zip(names, vectors):
         grouped.setdefault(str(name), []).append(vector)
 
-    print(f"Loaded {len(grouped)} known people: {list(grouped)}")
+    logger.info("Loaded %d known people", len(grouped))
     return grouped
 
 

@@ -89,7 +89,12 @@ def audit(action, **details):
     Callers pass identifiers, never secrets. There is no filtering here to enforce that,
     because a filter would imply it is safe to pass one.
     """
-    extra = " ".join(f"{key}={value}" for key, value in details.items())
+    extra = " ".join(f"{key}={clean(value)}" for key, value in details.items())
     current_app.logger.info(
-        "audit action=%s by=%s ip=%s %s", action, who(), where(), extra
+        "audit action=%s by=%s ip=%s %s", action, clean(who()), where(), extra
     )
+
+
+def clean(value):
+    """The value on one line: a newline in a username must not start a fake audit line."""
+    return str(value).encode("unicode_escape").decode("ascii")

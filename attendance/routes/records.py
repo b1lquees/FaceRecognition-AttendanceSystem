@@ -79,7 +79,9 @@ def export_attendance():
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(["Name", "Date", "Time In", "Time Out", "Confidence", "Class"])  # header
-    writer.writerows(records)  # each record is a tuple of values
+    # a cell starting with = + - or @ is run as a formula by Excel: a quote in front keeps it text
+    writer.writerows([[f"'{cell}" if isinstance(cell, str) and cell[:1] in "=+-@" else cell
+                       for cell in record] for record in records])
 
     return Response(
         output.getvalue(),  # the entire in-memory file as a string

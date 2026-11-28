@@ -11,7 +11,7 @@ browser's, so nothing needs installing on the machine people walk up to: frames 
 to the server, matched against enrolled faces, and written to a register that
 administrators can export as CSV.
 
-**Status:** working and tested, actively developed. 649 automated tests run on every push,
+**Status:** working and tested, actively developed. 660 automated tests run on every push,
 on Ubuntu and Windows, alongside `ruff` and a job that builds the Docker image and starts
 it. Anti-spoofing is measured but disabled — see [Anti-spoofing](#anti-spoofing) — and the
 constraints under [Known limitations](#known-limitations) are worth reading before
@@ -101,8 +101,9 @@ a throwaway database built for the capture, so nothing here is anybody's real at
 - **Audit trail.** Every security-relevant action is logged with who did it and from where.
 - **Classes and phone check-in.** A teacher starts a class and the classroom screen shows
   a QR code that changes every 30 seconds. Students scan it on their own phone and then
-  pass a face check within 15 seconds, so a forwarded code is no use to anyone outside the
-  room. Records are kept per class.
+  pass a face check within 15 seconds, so a forwarded code expires before it is useful
+  (a live video call of the screen is the exception: see Known limitations). Records are
+  kept per class.
 - **Desktop mode.** `scripts/recognise_live.py` runs the same recognition in a native
   OpenCV window, for testing without a browser.
 
@@ -383,7 +384,7 @@ link each account to an enrolled person at `/admin/users`.
 
 | Rule | Why |
 | --- | --- |
-| Codes last 30 seconds, with no grace period | A code forwarded to someone outside the room expires before it is useful |
+| Codes last 30 seconds, with no grace period | A forwarded code expires before it is useful (a live video call is the exception: see Known limitations) |
 | Face check within 15 seconds of the scan | The student has to be at their phone when the code is scanned |
 | One scan is one check-in | A scan cannot be reused for a second person |
 | The face is compared with the signed-in student only (1:1) | Two similar-looking classmates cannot be confused, and a refusal reveals nobody else |
@@ -539,7 +540,7 @@ independent observations — and the full results are in
 | Variable | Default | Description |
 | --- | --- | --- |
 | `FLASK_SECRET_KEY` | generated for development | Signs session cookies. **Required in production.** |
-| `APP_ENV` | unset | `production` makes a missing secret key a hard error and requires HTTPS for the session cookie. The former name `FLASK_ENV` is still read, with a warning. |
+| `APP_ENV` | production | Anything but `development` means production: a missing secret key is a hard error and the session cookie needs HTTPS. `python wsgi.py` sets `development` for itself. The former name `FLASK_ENV` is still read, with a warning. |
 | `TRUSTED_PROXY_HOPS` | `0` (none), `1` under compose | How many reverse proxies are in front. Set it to the real number when deploying behind one, or every client shares one rate-limit bucket. Never set it higher than the number of proxies you actually run. |
 | `LIVENESS_ENABLED` | `0` (off) | Anti-spoofing. Calibrate before turning on. |
 | `LIVENESS_THRESHOLD` | `0.0` | Score above which a face counts as real. Higher is stricter. |
@@ -752,7 +753,7 @@ pip install -r requirements-dev.txt
 pytest -v
 ```
 
-649 tests covering attendance de-duplication, recognition of unknown faces, password
+660 tests covering attendance de-duplication, recognition of unknown faces, password
 hashing, route-level authentication and authorisation, schema migrations, timezone
 handling, enrolment validation, the stylesheet's own invariants and the calibration
 arithmetic. Every test runs against a throwaway database in pytest's temporary directory,

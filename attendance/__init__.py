@@ -3,7 +3,7 @@ create_app() allows you to create diff application instances with different conf
 such as production and separate test application with its own config and its own database.
 """
 
-from flask import Flask, request
+from flask import Flask, request, session
 
 from .config import get_config
 
@@ -76,7 +76,9 @@ def create_app(config=None): #caller can optionally provide configuration
     @app.before_request # runs b4 actual flask route executes
     def allow_larger_enrolment_uploads():
         # checks if the requested endpoint is -- if it is inc content length
-        if request.endpoint == "admin.enrol_person":
+        # and only for a signed-in admin: anyone else gets the normal 8 MB cap, so a stranger
+        # cannot make the server read 100 MB before the login and CSRF checks refuse them
+        if request.endpoint == "admin.enrol_person" and session.get("role") == "admin":
             request.max_content_length = MAX_REQUEST_BYTES
   # this is to happen b4 csrf verification bec verify_csrf accesses request.form which causes flask
   # to process the incoming request body if the upload size limit were increased inside the actual
@@ -132,10 +134,6 @@ def create_app(config=None): #caller can optionally provide configuration
     #   Referrer-Policy  - our paths name people and ids (/admin/users/3/approve); no
     #                      external site needs to be told which one somebody came from.
     #
-    # Deliberately NOT a script-src policy. That is the directive that actually defends
-    # against XSS, and it needs a per-request nonce on all four inline <script> blocks in
-    # base.html and camera.html -- worth doing, but it is a change that fails by silently
-    # disabling the camera page, so it wants doing on its own rather than smuggled in here.
     @app.after_request
     def set_security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")

@@ -200,9 +200,12 @@
 
     // sends one frame; returns true once there is a final answer
     async function sendFace(course) {
-        canvas.width = 640;
-        canvas.height = 480;
-        context.drawImage(video, 0, 0, 640, 480);
+        // the camera's own shape, at most 640 on the long side: a fixed 640x480 would squash
+        // a 16:9 or portrait frame, which hurts recognition and anti-spoofing
+        const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
         const { response, data } = await post(RECOGNIZE_URL, {
             image: canvas.toDataURL("image/jpeg", 0.8),
             mode: mode(),

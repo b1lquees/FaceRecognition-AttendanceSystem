@@ -150,15 +150,23 @@ def test_app_env_selects_production(no_env, monkeypatch, value):
     assert get_config() is ProductionConfig
 
 
-@pytest.mark.parametrize("value", ["", "development", "prod", "producton"])
-def test_anything_else_is_development(no_env, monkeypatch, value):
+@pytest.mark.parametrize("value", ["development", "DEVELOPMENT", " development "])
+def test_development_has_to_be_asked_for(no_env, monkeypatch, value):
     monkeypatch.setenv("APP_ENV", value)
 
     assert get_config() is DevelopmentConfig
 
 
-def test_an_unset_environment_is_development(no_env):
-    assert get_config() is DevelopmentConfig
+# fails closed: a typo, an empty value or no setting at all gets the secure settings
+@pytest.mark.parametrize("value", ["", "prod", "producton", "dev"])
+def test_anything_else_is_production(no_env, monkeypatch, value):
+    monkeypatch.setenv("APP_ENV", value)
+
+    assert get_config() is ProductionConfig
+
+
+def test_an_unset_environment_is_production(no_env):
+    assert get_config() is ProductionConfig
 
 
 # FLASK_ENV is accepted as an alias because dropping it would fail in the worst

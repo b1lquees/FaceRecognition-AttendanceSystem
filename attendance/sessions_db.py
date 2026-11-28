@@ -116,6 +116,8 @@ def use_scan(nonce):
     conn = connect()
     conn.execute("INSERT OR IGNORE INTO used_scans (nonce, used_at) VALUES (?, ?)",
                  (nonce, stamp()))
+    # a scan is only good for 15 seconds, so day-old ones can go: the table stays small
+    conn.execute("DELETE FROM used_scans WHERE used_at < ?", (stamp(now() - timedelta(days=1)),))
     conn.commit()
     conn.close()
 

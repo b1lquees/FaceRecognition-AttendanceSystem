@@ -9,7 +9,14 @@ debugger allows arbitrary code execution):
     waitress-serve wsgi:app    # windows
 """
 
-from attendance import create_app
+import os
+
+if __name__ == "__main__":
+    # `python wsgi.py` is the development server; a real server importing wsgi:app gets
+    # production settings unless APP_ENV says otherwise
+    os.environ.setdefault("APP_ENV", "development")
+
+from attendance import create_app  # noqa: E402  (after the line above, which it reads)
 
 # module-level `app` is the name gunicorn and waitress look for in "wsgi:app"
 app = create_app()

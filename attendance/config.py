@@ -256,14 +256,11 @@ class Config: # base configuration contains settings shared across environment
     # OFF by default, which deserves an explanation because a security control that defaults to off
     # is usually a mistake. It is off because the right threshold depends on the camera and the
     # lighting, and nobody can pick it for you from the outside. Measured on one webcam with
-    # scripts/calibrate_liveness.py, 40 samples each: real faces -3.82 .. +5.04 median +1.63 photo /
-    # screen -11.06 .. -2.39 median -6.72 which separates cleanly at the default threshold of 0.0:
-    # no spoof got through, with 2.39 of margin, at the cost of about 20% of frames of a real person
-    # being refused. That cost is largely absorbed by the camera retrying every 1.5s, and the trade
-    # is deliberately lopsided -- a false reject costs a second, a false accept costs the entire
-    # point of the feature, and an attacker holding a photo up gets to retry too. Run the
-    # calibration on your own camera before switching this on, and re-run it if you move the setup
-    # or change hardware.
+    # scripts/calibrate_liveness.py. With the earlier facenox model, real and phone-screen scores
+    # overlapped on the laptop webcam; our own model's best threshold on the Kaggle test set (+1)
+    # refused every real face from that webcam. The README's Anti-spoofing section has the numbers.
+    # Run the calibration on your own camera before switching this on, and re-run it if you move
+    # the setup or change hardware.
     LIVENESS_ENABLED = env_flag("LIVENESS_ENABLED", default=False)
 
     # Threshold on the model's real-minus-spoof logit difference. 0.0 means "whichever the model
@@ -351,7 +348,7 @@ class ProductionConfig(Config):
 
 
 def get_config():
-    """Pick a config class from the environment.
+    """Pick a config class from the environment: development only when APP_ENV=development.
 
     The variable is APP_ENV, not FLASK_ENV. Flask deprecated FLASK_ENV in 2.2 and removed
     it in 2.3, so on the Flask this project pins the name means nothing to the framework
@@ -367,4 +364,6 @@ def get_config():
                 "set APP_ENV=%s instead.",
                 env,
             )
-    return ProductionConfig if (env or "").strip().lower() == "production" else DevelopmentConfig
+    # production unless development is asked for: a server started without APP_ENV, or with a
+    # typo in it, gets the secure settings rather than the debugger and a generated key
+    return DevelopmentConfig if (env or "").strip().lower() == "development" else ProductionConfig

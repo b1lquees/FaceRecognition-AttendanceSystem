@@ -2,6 +2,7 @@
 
 import os
 import sqlite3
+from contextlib import closing
 
 from flask import Blueprint, current_app, jsonify, redirect, url_for
 
@@ -57,7 +58,7 @@ def healthz():
     database is precisely the failure this is here to name.
     """
     try:
-        with connect() as connection:
+        with closing(connect()) as connection:  # `with connect()` alone never closes it
             tables = connection.execute(
                 "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='attendance'"
             ).fetchone()[0]

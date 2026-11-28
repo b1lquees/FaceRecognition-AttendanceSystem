@@ -41,7 +41,7 @@ def validate_credentials(username, password):
     which are a convenience for the user and nothing more -- anyone can post to the
     endpoint directly.
     """
-    if not USERNAME_PATTERN.match(username or ""):
+    if not USERNAME_PATTERN.fullmatch(username or ""):  # $ alone allows a trailing \n
         return (
             "Username must be 3-32 characters, using only letters, numbers, "
             "dots, dashes or underscores."

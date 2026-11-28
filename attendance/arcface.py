@@ -17,11 +17,13 @@ below follow InsightFace's own code (MIT licence). The model weights are for non
 research use only. Download them with scripts/download_arcface.py.
 """
 
+import io
 from pathlib import Path
 
 import cv2
 import numpy as np
 import onnxruntime as ort
+from PIL import Image
 
 from .config import env_int, env_path
 
@@ -57,6 +59,27 @@ THREADS = env_int("ARCFACE_THREADS", default=0)
 _sessions = {}  # model file -> loaded onnxruntime session, filled on first use
 
 
+# limits on a photo's size, checked from its header before it is decoded: a small file can
+# claim enormous dimensions and make decoding allocate gigabytes
+MAX_PIXELS = 25_000_000
+MIN_SIDE = 32
+
+
+def decode(data):
+    """Image bytes to an RGB array, or None if they are not an image of a sensible size."""
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            width, height = image.size
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return None
+    if width * height > MAX_PIXELS or min(width, height) < MIN_SIDE:
+        return None
+    bgr = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if bgr is None:
+        return None
+    return np.ascontiguousarray(bgr[:, :, ::-1])  # OpenCV gives BGR; the models want RGB
+
+
 class ArcFaceUnavailable(RuntimeError):
     """The model files are missing, so no face can be found or encoded."""
 
@@ -87,7 +110,7 @@ def detect(rgb, threshold=DETECTION_THRESHOLD):
 
     # 1. shrink the frame to fit 640x640 without stretching it, and pad the rest with black
     scale = DETECTION_SIZE / max(height, width)
-    resized = cv2.resize(rgb, (int(width * scale), int(height * scale)))
+    resized = cv2.resize(rgb, (max(1, int(width * scale)), max(1, int(height * scale))))
     canvas = np.zeros((DETECTION_SIZE, DETECTION_SIZE, 3), dtype=np.uint8)
     canvas[:resized.shape[0], :resized.shape[1]] = resized
 
