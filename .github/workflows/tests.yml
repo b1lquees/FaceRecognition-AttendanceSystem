@@ -67,6 +67,11 @@ jobs:
           # everything; pyproject.toml declares the package, not the dependencies.
           pip install -e . --no-deps
 
+      # the ArcFace models are not in git (one is 166 MB): without them the tests that run
+      # the real face models would be skipped, so CI downloads them like a fresh checkout does
+      - name: Download the ArcFace models
+        run: python scripts/download_arcface.py
+
       # `pytest`, not `python -m pytest`. The -m form puts the current directory on
       # sys.path, which hides import mistakes that then only appear here.
       - name: Run tests
@@ -140,7 +145,3 @@ jobs:
         # failed and the reason is gunicorn's stderr rather than the status code.
         if: always()
         run: docker logs attendance
-            # the ArcFace models are not in git (one is 166 MB): without them the tests that run
-      # the real face models would be skipped, so CI downloads them like a fresh checkout does
-      - name: Download the ArcFace models
-        run: python scripts/download_arcface.py
