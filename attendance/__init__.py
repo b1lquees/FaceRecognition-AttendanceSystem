@@ -58,6 +58,10 @@ def create_app(config=None): #caller can optionally provide configuration
     from .audit import configure_logging
     configure_logging(app)
 
+    # an existing database gets any new columns now, not after someone remembers init_db.py
+    from .db import upgrade_existing
+    upgrade_existing()
+
     # every POST is CSRF-checked by default. doing it as a before_request hook rather than a
     # decorator means a newly added form is protected automatically instead of being protected only
     # if its author remembered to opt in. Raise the upload limit for enrolment BEFORE the CSRF hook

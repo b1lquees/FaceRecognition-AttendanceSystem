@@ -6,7 +6,7 @@ from contextlib import closing
 
 from flask import Blueprint, current_app, jsonify, redirect, url_for
 
-from ..db import connect, get_db_path
+from ..db import column_exists, connect, get_db_path
 
 main_bp = Blueprint("main", __name__)
 
@@ -68,6 +68,12 @@ def healthz():
         current_app.logger.error("health check failed to query the database: %s", error)
         return jsonify({"status": "unavailable"}), 503
 
+    if tables and not schema_is_current():
+        current_app.logger.error(
+            "health check found an out-of-date database -- run scripts/init_db.py"
+        )
+        return jsonify({"status": "unavailable"}), 503
+
     if not tables:
         current_app.logger.error(
             "health check found no attendance table -- has scripts/init_db.py been run?"
@@ -92,3 +98,9 @@ def healthz():
         return jsonify({"status": "unavailable"}), 503
 
     return jsonify({"status": "ok"}), 200
+
+
+def schema_is_current():
+    """True if the newest migration has run: its column is there."""
+    with closing(connect()) as connection:
+        return column_exists(connection.cursor(), "users", "is_disabled")

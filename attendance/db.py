@@ -143,6 +143,30 @@ def column_exists(cursor, table, column):
     return any(row[1] == column for row in cursor.execute(f"PRAGMA table_info({table})"))
 
 
+def upgrade_existing(db_path=None):
+    """Run the migrations on a database that already has its tables, at app start.
+
+    So updating the code without re-running scripts/init_db.py cannot leave every page
+    failing on a missing column. A database with no tables is left alone: creating one is
+    still init_db.py's job, and /healthz reports it as not ready until then.
+    """
+    db_path = db_path or get_db_path()
+    if not Path(db_path).exists():
+        return
+    conn = sqlite3.connect(db_path, timeout=BUSY_TIMEOUT_SECONDS)
+    try:
+        cursor = conn.cursor()
+        if column_exists(cursor, "users", "id"):
+            run_migrations(cursor)
+            conn.commit()
+    except sqlite3.OperationalError:
+        # another server process got there first (the column now exists), or the file is
+        # read-only; either way /healthz says what is wrong rather than the app not starting
+        pass
+    finally:
+        conn.close()
+
+
 def run_migrations(cursor):
     """Bring an existing database up to date.
 

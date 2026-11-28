@@ -15,6 +15,7 @@ from flask import (
 from ..audit import audit
 from ..auth_db import (
     change_password,
+    current_account,
     register_pending_user,
     validate_credentials,
     verify_user,
@@ -51,6 +52,7 @@ def login():
             session.clear()
             session["username"] = username
             session["role"] = result.role
+            session["password_stamp"] = current_account(username)[1]
             audit("login.success", account=username, role=result.role)
             return redirect(url_for("main.home"))
 
@@ -160,8 +162,9 @@ def change_own_password():
         change_password(username, new)
         audit("password.changed", account=username)
 
-        # the session survives on purpose: the person changing it is the person using it,
-        # and logging them out here would be a punishment for good behaviour
+        # this session survives, with the new stamp: the person changing it is the person
+        # using it. Every other session of this account is signed out on its next request.
+        session["password_stamp"] = current_account(username)[1]
         flash("Your password has been changed.", "success")
         return redirect(url_for("main.home"))
 

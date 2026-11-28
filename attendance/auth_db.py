@@ -5,6 +5,7 @@ check_password_hash() compares a fresh attempt against that hash without ever be
 to recover the original.
 """
 
+import hashlib
 import re
 from collections import namedtuple
 
@@ -108,19 +109,26 @@ def verify_user(username, password):
     return AuthResult("ok", role)
 
 
-def current_role(username):
-    """The role of an account that may use the app right now, or None.
+def current_account(username):
+    """(role, password stamp) of an account that may use the app right now, or None.
 
     Checked on every request, so an account that is disabled, or removed, is signed out at
     once rather than when its 7-day cookie runs out, and a changed role takes effect at once.
+    The stamp changes whenever the password does, which signs out the account's other sessions.
     """
     conn = connect()
     row = conn.execute(
-        "SELECT role FROM users WHERE username = ? AND is_approved = 1 AND is_disabled = 0",
+        "SELECT role, password_hash FROM users "
+        "WHERE username = ? AND is_approved = 1 AND is_disabled = 0",
         (username,),
     ).fetchone()
     conn.close()
-    return row[0] if row else None
+    return (row[0], password_stamp(row[1])) if row else None
+
+
+def password_stamp(password_hash):
+    """A short fingerprint of the stored password hash, safe to keep in the cookie."""
+    return hashlib.sha256(password_hash.encode()).hexdigest()[:16]
 
 
 def get_user_id(username):

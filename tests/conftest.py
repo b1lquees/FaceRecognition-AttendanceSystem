@@ -1,5 +1,6 @@
 import base64
 import glob
+import os
 
 import cv2
 import numpy as np
@@ -131,11 +132,13 @@ def arcface_models():
 def face_photo():
     """A real JPEG containing exactly one detectable face.
 
-    Taken from a real enrolment photo if one exists, otherwise the tests that need a
-    genuine face are skipped -- known_faces/ is gitignored, so CI has none. Everything
-    that does not need a real face is tested unconditionally.
+    Taken from tests/fixtures/faces/ (committed, so CI has one: only photos whose owner
+    agreed to them being public), else from a local enrolment photo, otherwise the tests
+    that need a genuine face are skipped. Everything else is tested unconditionally.
     """
-    for path in sorted(glob.glob("known_faces/*/*.jpg")):
+    here = os.path.dirname(__file__)
+    candidates = sorted(glob.glob(os.path.join(here, "fixtures", "faces", "*.jpg")))
+    for path in candidates + sorted(glob.glob("known_faces/*/*.jpg")):
         data = open(path, "rb").read()
         try:
             encode_photo(data, path)

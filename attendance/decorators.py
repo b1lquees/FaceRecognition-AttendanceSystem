@@ -4,7 +4,7 @@ from functools import wraps
 
 from flask import redirect, session, url_for
 
-from .auth_db import current_role
+from .auth_db import current_account
 
 # @wraps copies the wrapped function's __name__ and __doc__ onto the inner function.
 # Without it every decorated route would appear to Flask as a function literally named
@@ -15,16 +15,17 @@ def signed_in_role():
     """The signed-in account's role, read from the database rather than the cookie.
 
     The cookie lasts 7 days and cannot be taken back, so an account that has since been
-    disabled or removed is signed out here, and a changed role counts straight away.
+    disabled or removed, or whose password has changed, is signed out here, and a changed
+    role counts straight away.
     """
     if "username" not in session:
         return None
-    role = current_role(session["username"])
-    if role is None:
+    account = current_account(session["username"])
+    if account is None or account[1] != session.get("password_stamp"):
         session.clear()
-    else:
-        session["role"] = role  # keeps the menus in step with the database
-    return role
+        return None
+    session["role"] = account[0]  # keeps the menus in step with the database
+    return account[0]
 
 
 def login_required(f):
