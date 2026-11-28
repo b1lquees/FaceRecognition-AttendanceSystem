@@ -1,0 +1,4 @@
+# store text files with LF in git and check them out with the computer's own line endings,
+# so a Windows editor does not make every line of a file show as changed
+* text=auto
+*.bat text eol=crlf
