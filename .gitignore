@@ -37,3 +37,7 @@ benchmark_results/
 
 # ArcFace models: downloaded by scripts/download_arcface.py, too big for GitHub
 attendance/models/arcface/
+
+# local helper files, not part of the project
+Claude outputs/
+.claude/settings.local.json

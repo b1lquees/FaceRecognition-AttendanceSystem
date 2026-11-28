@@ -50,7 +50,8 @@ TEMPLATE = np.array([[38.2946, 51.6963], [73.5318, 51.5014], [56.0252, 71.7366],
 
 # CPU threads each model may use per face; 0 lets onnxruntime decide (all cores). The server
 # handles several students at once, each of which would then try to use every core, so with
-# a full class 1 can be faster overall. scripts/load_test.py measures it: set ARCFACE_THREADS=1.
+# a full class fewer is faster overall. scripts/load_test.py measured 2 as best on an 8-core
+# laptop, which is what start.bat uses.
 THREADS = env_int("ARCFACE_THREADS", default=0)
 
 _sessions = {}  # model file -> loaded onnxruntime session, filled on first use
