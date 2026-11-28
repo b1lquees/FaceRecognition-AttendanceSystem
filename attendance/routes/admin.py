@@ -1,16 +1,27 @@
 """Admin-only account management."""
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 
 from ..attendance_db import list_students
 from ..audit import audit
 from ..auth_db import (
     approve_user,
     count_users,
+    get_user_id,
     link_user_to_student,
     list_approved_users,
     list_pending_users,
     reject_user,
+    set_disabled,
 )
 from ..decorators import admin_required
 from ..enrolment import MAX_PHOTOS, EnrolmentError, enrol, remove_person
@@ -56,6 +67,32 @@ def approve(user_id):
         # either the id doesn't exist or it was already approved -- both mean "nothing
         # happened", and neither is worth distinguishing for the person clicking
         flash("That account could not be approved.", "error")
+    return redirect(url_for("admin.users"))
+
+
+@admin_bp.route("/users/<int:user_id>/disable", methods=["POST"])
+@admin_required
+def disable(user_id):
+    # disabling your own account would lock you out mid-click; another admin, or
+    # scripts/disable_user.py, can do it
+    if user_id == get_user_id(session["username"]):
+        flash("You cannot disable your own account.", "error")
+    elif set_disabled(user_id, True):
+        audit("account.disabled", target_id=user_id)
+        flash("Account disabled: it is signed out and cannot sign in.", "success")
+    else:
+        flash("That account could not be disabled.", "error")
+    return redirect(url_for("admin.users"))
+
+
+@admin_bp.route("/users/<int:user_id>/enable", methods=["POST"])
+@admin_required
+def enable(user_id):
+    if set_disabled(user_id, False):
+        audit("account.enabled", target_id=user_id)
+        flash("Account enabled again.", "success")
+    else:
+        flash("That account could not be enabled.", "error")
     return redirect(url_for("admin.users"))
 
 

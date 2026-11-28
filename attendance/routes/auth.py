@@ -64,6 +64,12 @@ def login():
                 pending=True,
             ), 403
 
+        if result.status == "disabled":
+            audit("login.disabled", account=username)
+            return render_template(
+                "login.html", error="This account has been disabled. Ask an administrator."
+            ), 403
+
         # the attempted username is recorded, never the password. repeated lines with
         # the same ip are what a brute-force attempt looks like from here.
         audit("login.failed", account=username)

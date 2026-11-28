@@ -33,6 +33,7 @@ PARSES_ARGUMENTS = [
     "collect_faces.py",
     "create_user.py",
     "demo.py",
+    "disable_user.py",
     "load_test.py",
     "peek_db.py",
     "reset_attendance.py",

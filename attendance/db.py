@@ -181,6 +181,10 @@ def run_migrations(cursor):
             "ALTER TABLE users ADD COLUMN student_id INTEGER REFERENCES students(id)"
         )
 
+    # an admin can switch an approved account off without deleting it (its attendance stays)
+    if not column_exists(cursor, "users", "is_disabled"):
+        cursor.execute("ALTER TABLE users ADD COLUMN is_disabled INTEGER NOT NULL DEFAULT 0")
+
     # attendance.time became attendance.time_in when check-out was added. renaming rather than
     # leaving a column called "time" that silently means "one of the two times" -- RENAME COLUMN
     # needs sqlite 3.25+ (2018), and it keeps the existing values, so no data moves and the unique

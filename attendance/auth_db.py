@@ -81,7 +81,7 @@ def verify_user(username, password):
     """Check a login attempt. Returns an AuthResult."""
     conn = connect()
     row = conn.execute(
-        "SELECT password_hash, role, is_approved FROM users WHERE username = ?",
+        "SELECT password_hash, role, is_approved, is_disabled FROM users WHERE username = ?",
         (username,),
     ).fetchone()
     conn.close()
@@ -92,7 +92,7 @@ def verify_user(username, password):
         check_password_hash(DUMMY_PASSWORD_HASH, password)
         return INVALID
 
-    password_hash, role, is_approved = row
+    password_hash, role, is_approved, is_disabled = row
 
     if not check_password_hash(password_hash, password):
         return INVALID
@@ -102,7 +102,45 @@ def verify_user(username, password):
         # role is returned without granting anything; the caller must not start a session
         return AuthResult("pending", role)
 
+    if is_disabled:
+        return AuthResult("disabled", role)
+
     return AuthResult("ok", role)
+
+
+def current_role(username):
+    """The role of an account that may use the app right now, or None.
+
+    Checked on every request, so an account that is disabled, or removed, is signed out at
+    once rather than when its 7-day cookie runs out, and a changed role takes effect at once.
+    """
+    conn = connect()
+    row = conn.execute(
+        "SELECT role FROM users WHERE username = ? AND is_approved = 1 AND is_disabled = 0",
+        (username,),
+    ).fetchone()
+    conn.close()
+    return row[0] if row else None
+
+
+def get_user_id(username):
+    """An account's id from its username, or None."""
+    conn = connect()
+    row = conn.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
+    conn.close()
+    return row[0] if row else None
+
+
+def set_disabled(user_id, disabled):
+    """Switch an approved account off (or back on). Returns True if anything changed."""
+    conn = connect()
+    cursor = conn.execute(
+        "UPDATE users SET is_disabled = ? WHERE id = ? AND is_approved = 1 AND is_disabled = ?",
+        (1 if disabled else 0, user_id, 0 if disabled else 1),
+    )
+    conn.commit()
+    conn.close()
+    return cursor.rowcount == 1
 
 
 def change_password(username, new_password):
@@ -160,7 +198,8 @@ def list_approved_users(limit=None, offset=0):
     """
     conn = connect()
     rows = conn.execute("""
-        SELECT users.id, users.username, users.role, users.student_id, students.name
+        SELECT users.id, users.username, users.role, users.student_id, students.name,
+               users.is_disabled
         FROM users
         LEFT JOIN students ON users.student_id = students.id
         WHERE users.is_approved = 1

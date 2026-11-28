@@ -110,12 +110,13 @@
                     <th>Username</th>
                     <th>Role</th>
                     <th>Enrolled person</th>
+                    <th>Access</th>
                 </tr>
             </thead>
             <tbody>
-                {# each row is (id, username, role, student_id, student_name) -- the last
-                   two are NULL when the account has not been linked to anyone #}
-                {% for user_id, username, role, student_id, student_name in approved %}
+                {# each row is (id, username, role, student_id, student_name, is_disabled) --
+                   student_id and student_name are NULL when the account is not linked #}
+                {% for user_id, username, role, student_id, student_name, is_disabled in approved %}
                 <tr>
                     <td class="cell-name">
                         <div class="person">
@@ -141,6 +142,20 @@
                             </select>
                             <button class="btn btn-small" type="submit">Save</button>
                         </form>
+                    </td>
+                    <td data-label="Access">
+                        {% if is_disabled %}
+                        <span class="pill">disabled</span>
+                        <form method="POST" action="{{ url_for('admin.enable', user_id=user_id) }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-small" type="submit">Enable</button>
+                        </form>
+                        {% elif username != session.username %}
+                        <form method="POST" action="{{ url_for('admin.disable', user_id=user_id) }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-small btn-danger" type="submit">Disable</button>
+                        </form>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}
