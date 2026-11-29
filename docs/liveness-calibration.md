@@ -1,7 +1,7 @@
 # Liveness calibration
 
-The anti-spoofing gate (our MobileNetV2 fine-tuned on LCC-FASD, `antispoof_ours.onnx`;
-the results further down were measured with the facenox model it replaced) scores a face and refuses it if the score falls below `LIVENESS_THRESHOLD`.
+The anti-spoofing gate (our MobileNetV2 fine-tuned on LCC-FASD, `antispoof_ours.onnx`)
+scores a face and refuses it if the score falls below `LIVENESS_THRESHOLD`.
 The threshold is the whole feature: too low and it admits the photograph it exists to
 refuse, too high and it refuses the person standing there. It depends on your camera and
 your lighting, which is why the feature ships disabled and why this page is a measurement
@@ -16,13 +16,31 @@ Two terms, used throughout:
 
 A threshold trades one directly against the other. The only question worth asking of a
 camera is whether there is any threshold where the false-acceptance rate is zero and the
-false-rejection rate is still small enough to live with. On the camera measured below,
-there is not.
+false-rejection rate is still small enough to live with.
 
 The [anti-spoofing section of the README](../README.md#anti-spoofing) is the summary; this
-is the method and the full result.
+is the method and the full results.
 
-## What calibration found here
+## Our model on the development webcam
+
+20 real frames and 20 of a phone screen, cropped and resized exactly as the app does:
+
+| Model | Real faces | Phone screen | One threshold separates them? |
+| --- | --- | --- | --- |
+| **Version 1** (shipped) | −2.31 to +0.22, median −0.72 | at most −3.84 | **Yes**: at −3, every real frame passes and no spoof does |
+| Version 2 (validation split by person) | −7.76 to −3.59 | up to −5.42 | No: blocking every spoof refuses half the real frames |
+
+Version 2 is better on LCC-FASD's test set (ACER 5.4% against 7.15%) and worse on this
+webcam, which is why version 1 ships: a better dataset score did not carry over to a
+different camera. The threshold with the lowest error on the dataset, `+1`, refused every
+real face from this webcam with either version.
+
+Training resized faces with PIL and the app resizes with OpenCV; on these frames the two
+scores differed by at most 0.85 (median about 0.2), small next to the gap. Forty frames
+from one sitting is not a calibration, so the live procedure below decides the threshold
+before the feature is switched on.
+
+## With the facenox model (replaced)
 
 On the laptop webcam this was developed on, 40 samples each, a phone screen as the spoof:
 
@@ -34,8 +52,8 @@ On the laptop webcam this was developed on, 40 samples each, a phone screen as t
 **Those ranges overlap, and the overlap is fatal.** Half the genuine frames score below
 the best spoof frame. Blocking every spoof needs a threshold of `+1.06`, which refuses
 **20 of 40 real frames**; leaving the default `0.0` refuses 40% of real frames *and*
-admits 8% of spoof frames. No setting on this camera is worth having, so the feature stays
-off.
+admits 8% of spoof frames. No setting on this camera was worth having with that model,
+which is why we trained our own.
 
 Two findings from that measurement generalise:
 
