@@ -328,11 +328,12 @@ def test_a_varied_set_draws_no_comment():
 # it advises, it does not refuse: five near-identical photos beat none at all, and an
 # admin working from the only images they have should not be blocked by a heuristic
 def test_similar_photos_are_still_enrolled(storage, face_photo):
+    # three, so the warning is about the photos being alike rather than about how few there are
     name, added, problems, advice = enrol(
-        "Alice", [("a.jpg", face_photo), ("b.jpg", face_photo)]
+        "Alice", [("a.jpg", face_photo), ("b.jpg", face_photo), ("c.jpg", face_photo)]
     )
 
-    assert added == 2
+    assert added == 3
     assert problems == []
     assert advice is not None and "nearly identical" in advice
     assert "Alice" in load_known_encodings()
