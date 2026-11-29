@@ -87,3 +87,31 @@ Measured on the development laptop, to size a deployment rather than to claim th
 Recognition runs in the request thread, so the CPU is the limit. A 2-core machine would be
 several times slower and close to the 15-second scan-to-face limit. Run
 `python scripts/load_test.py` to measure your own machine.
+
+## Searching everyone enrolled (1:N)
+
+The door camera compares each face with every enrolled person, so more people enrolled
+means more chances for a stranger to land near someone.
+[`scripts/benchmark_1n.py`](../scripts/benchmark_1n.py) enrols N LFW people (3 photos each),
+then shows it other photos of them (should be named) and 1,500 people who are not enrolled
+(should be "Unknown"), clean and degraded to classroom quality.
+
+At the app's threshold of 0.65:
+
+| Enrolled | Condition | Named correctly | Wrong name | Stranger accepted |
+| --- | --- | --- | --- | --- |
+| 40 | clean | 99.2% | 0% | 0% |
+| 100 | clean | 99.7% | 0% | 0% |
+| 300 | clean | 99.5% | 0.11% | 0.13% |
+| 40 | classroom | 91.0% | 0% | 0% |
+| 100 | classroom | 93.4% | 0% | 0% |
+| 300 | classroom | 94.8% | 0.11% | 0.27% |
+
+For a class-sized gallery (up to 100 people), no stranger was accepted and nobody was given
+the wrong name. At 300 people, a few strangers are accepted per thousand frames; a stranger
+standing at the door camera for a minute sends about 40 frames, so in that case the risk of
+being named at least once is real (an upper estimate of about 10% in classroom conditions,
+since frames of one person are not independent). One clean-photo stranger matched at a
+distance of 0.19, closer than most genuine matches, which suggests the same person filed
+under two names in LFW; that was not checked. A looser threshold (0.70) sharply increases
+false accepts at every size, which supports keeping 0.65 or stricter.

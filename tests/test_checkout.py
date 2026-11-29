@@ -119,7 +119,7 @@ def test_the_csv_export_has_both_time_columns(client, login, csrf, frame, recogn
 
     body = client.get("/attendance/export").get_data(as_text=True)
 
-    assert "Name,Date,Time In,Time Out,Confidence" in body.splitlines()[0]
+    assert "Name,Date,Time In,Time Out,Distance" in body.splitlines()[0]
     assert "Alice" in body
 
 

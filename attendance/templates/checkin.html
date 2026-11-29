@@ -155,7 +155,7 @@
         setStatus("looking", "Checking the code…");
         const { response, data } = await post(CODE_URL, { code: text });
         if (response.ok && data.status === "ok") {
-            startFaceCheck(data.course, data.seconds || FACE_SECONDS);
+            startFaceCheck(data.course, data.seconds || FACE_SECONDS, data.turn_head);
             return;
         }
         // wrong, expired, other class, no class, or too many tries: say why, try again
@@ -178,7 +178,7 @@
 
     // --- step 2: the face check, within the server's time limit -----------------------
 
-    async function startFaceCheck(course, seconds) {
+    async function startFaceCheck(course, seconds, turnHead) {
         try {
             await openCamera("user");
         } catch (error) {
@@ -187,7 +187,9 @@
             return;
         }
         const deadline = Date.now() + (seconds - 1) * 1000;  // 1 s spare for the network
-        setStatus("looking", `Code accepted for ${course}: look at your camera`);
+        setStatus("looking", turnHead
+            ? `Code accepted for ${course}: look at your camera, then turn your head to one side`
+            : `Code accepted for ${course}: look at your camera`);
         await new Promise(resolve => setTimeout(resolve, 800));  // let the camera settle
 
         while (Date.now() < deadline) {
@@ -233,6 +235,10 @@
         if (data.status in messages) {
             finish(...messages[data.status]);
             return true;
+        }
+        if (data.status === "turn_head") {  // the right face; the head turn is still to come
+            setStatus("looking", "Now turn your head slowly to one side, then look back");
+            return false;
         }
         setStatus("looking", "No face found: hold the phone in front of you");  // no_face
         return false;

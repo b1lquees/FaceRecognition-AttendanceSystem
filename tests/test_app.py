@@ -66,7 +66,7 @@ def test_admin_can_export_csv(client, login):
 
     assert response.status_code == 200
     assert response.mimetype == "text/csv"
-    assert b"Name,Date,Time In,Time Out,Confidence" in response.data
+    assert b"Name,Date,Time In,Time Out,Distance" in response.data
 
 
 def test_logout_clears_the_session(client, login):

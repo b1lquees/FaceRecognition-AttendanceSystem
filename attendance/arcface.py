@@ -177,6 +177,19 @@ def align(rgb, landmarks):
     return cv2.warpAffine(rgb, matrix, (ALIGNED_SIZE, ALIGNED_SIZE), borderValue=0)
 
 
+def head_turn(landmarks):
+    """How far the head is turned to one side: 0 facing the camera, about 0.3 at 30 degrees.
+
+    The nose tip's sideways distance from the point between the eyes, in eye-widths. A flat
+    photo cannot change it: tilting or turning a photo moves the eyes and nose together.
+    """
+    left_eye, right_eye, nose = landmarks[0], landmarks[1], landmarks[2]
+    eye_width = float(np.linalg.norm(right_eye - left_eye))
+    if eye_width == 0:
+        return 0.0
+    return abs(float(nose[0]) - (float(left_eye[0]) + float(right_eye[0])) / 2) / eye_width
+
+
 def embed(aligned):
     """512 numbers describing an aligned 112x112 RGB face, scaled to length 1.
 

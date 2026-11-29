@@ -78,7 +78,8 @@ def export_attendance():
     # two people export at once, and who deletes it afterwards.
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["Name", "Date", "Time In", "Time Out", "Confidence", "Class"])  # header
+    # "Distance", not "Confidence": it is the face distance, so lower means a closer match
+    writer.writerow(["Name", "Date", "Time In", "Time Out", "Distance", "Class"])  # header
     # a cell starting with = + - or @ is run as a formula by Excel: a quote in front keeps it text
     writer.writerows([[f"'{cell}" if isinstance(cell, str) and cell[:1] in "=+-@" else cell
                        for cell in record] for record in records])

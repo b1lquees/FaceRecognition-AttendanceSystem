@@ -81,7 +81,7 @@ def test_the_register_shows_which_class_a_record_belongs_to(client, login, csrf)
     assert "AI 301" in today
 
     export = client.get("/attendance/export").get_data(as_text=True)
-    assert export.splitlines()[0] == "Name,Date,Time In,Time Out,Confidence,Class"
+    assert export.splitlines()[0] == "Name,Date,Time In,Time Out,Distance,Class"
     alice = next(line for line in export.splitlines() if line.startswith("Alice,"))
     assert alice.endswith(",AI 301")
 

@@ -9,7 +9,7 @@ scanning a rotating class code and passing a face check, or at a shared camera b
 Administrators enrol people from the browser, run classes, and export the register as CSV.
 
 Built with Flask, ArcFace (InsightFace models on ONNX Runtime), OpenCV and SQLite.
-681 automated tests run on every push, on Ubuntu and Windows, alongside `ruff` and a Docker
+690 automated tests run on every push, on Ubuntu and Windows, alongside `ruff` and a Docker
 build.
 
 ![The camera page](docs/screenshots/camera.png)
@@ -206,6 +206,12 @@ worse on that webcam, so the first version ships. Calibrate your camera with
 `scripts/calibrate_liveness.py` before switching it on. Full results and the procedure:
 [docs/liveness-calibration.md](docs/liveness-calibration.md).
 
+**Active liveness** (`ACTIVE_LIVENESS=1`, off by default) adds a second check to phone
+check-in during a class: within the 15 seconds, the student's face must be seen both facing
+the camera and turned to one side. A printed photo or a photo on a screen cannot do that,
+because turning a flat picture moves the eyes and nose together; a video of the student
+turning their head still could.
+
 ## Security
 
 A summary; the threat model and reasoning are in [docs/security.md](docs/security.md).
@@ -253,6 +259,7 @@ Set as environment variables.
 | `KIOSK_MODE` | `1` | `1` for a shared door camera, `0` for personal phone check-in. |
 | `LIVENESS_ENABLED` | `0` | Anti-spoofing. Calibrate before turning on. |
 | `LIVENESS_THRESHOLD` | `0.0` | Score above which a face counts as real. Higher is stricter. |
+| `ACTIVE_LIVENESS` | `0` | Phone check-in also needs a head turn to one side, which a photo cannot do. |
 | `CHECKIN_NETWORKS` | unset | Comma-separated networks allowed to check in, e.g. the campus Wi-Fi `10.0.0.0/8`. |
 | `TRUSTED_PROXY_HOPS` | `0` (`1` under compose) | Number of reverse proxies in front. Never set it higher than the real number. |
 | `ARCFACE_THREADS` | all cores (`2` in `start.bat`) | CPU threads per face check. |
@@ -307,7 +314,7 @@ mode. See [docs/backup-restore.md](docs/backup-restore.md).
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q          # 681 tests, each on a throwaway database
+pytest -q          # 690 tests, each on a throwaway database
 ruff check .
 ```
 
@@ -346,6 +353,7 @@ docs/                   detailed documentation
 | `calibrate_liveness.py` | Measure anti-spoofing on a camera and choose a threshold |
 | `collect_faces.py` | Save face crops for anti-spoofing training |
 | `benchmark_lfw.py` | Compare dlib and ArcFace on LFW |
+| `benchmark_1n.py` | Measure the threshold when searching everyone enrolled |
 | `recognise_live.py`, `webcam_test.py` | Desktop recognition window and camera test |
 | `peek_db.py`, `reset_attendance.py` | Inspect or delete attendance records |
 
@@ -364,8 +372,9 @@ docs/                   detailed documentation
 - **SQLite** suits a single classroom-sized deployment, not multiple sites.
 - **Accuracy depends on enrolment photos.** The checks at enrolment help but cannot
   guarantee good photos.
-- **The 0.65 threshold was validated on 1:1 pairs.** Kiosk mode searches everyone enrolled,
-  where false matches grow with the number of people.
+- **1:N search grows riskier with more people enrolled.** Measured on LFW, no stranger was
+  accepted with up to 100 people enrolled; with 300, a few in a thousand frames were
+  ([docs/recognition.md](docs/recognition.md#searching-everyone-enrolled-1n)).
 
 ## Roadmap
 
@@ -376,9 +385,9 @@ docs/                   detailed documentation
 - [x] Our own anti-spoofing model, compared against a pretrained one
 - [x] Account disabling, automatic database upgrades, photo-quality checks
 - [ ] Turn anti-spoofing on after live calibration
-- [ ] Train anti-spoofing with the same image resizing the app uses, and with webcam images
-- [ ] Measure the matching threshold on a 1:N gallery of realistic size
-- [ ] Active liveness (blink or head turn) as a second check
+- [ ] Retrain anti-spoofing with the app's resizing and webcam images (notebook ready)
+- [x] Measure the matching threshold on 1:N galleries of 40, 100 and 300 people
+- [x] Active liveness: an optional head-turn check for phone check-in
 
 ## Team
 

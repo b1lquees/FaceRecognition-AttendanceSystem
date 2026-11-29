@@ -257,8 +257,10 @@ class Config: # base configuration contains settings shared across environment
     # is usually a mistake. It is off because the right threshold depends on the camera and the
     # lighting, and nobody can pick it for you from the outside. Measured on one webcam with
     # scripts/calibrate_liveness.py. With the earlier facenox model, real and phone-screen scores
-    # overlapped on the laptop webcam; our own model's best threshold on the Kaggle test set (+1)
-    # refused every real face from that webcam. The README's Anti-spoofing section has the numbers.
+    # overlapped on the laptop webcam. Our own model separated them on that webcam's saved frames
+    # (real faces from -2.31, phone screens at most -3.84), but the threshold that was best on the
+    # Kaggle test set (+1) refused every real face there, so the threshold has to come from a live
+    # calibration. docs/liveness-calibration.md has the numbers.
     # Run the calibration on your own camera before switching this on, and re-run it if you move
     # the setup or change hardware.
     LIVENESS_ENABLED = env_flag("LIVENESS_ENABLED", default=False)
@@ -269,6 +271,12 @@ class Config: # base configuration contains settings shared across environment
     # through while real people start being refused. There is no universally right value it depends
     # on the camera and the lighting.
     LIVENESS_THRESHOLD = env_float("LIVENESS_THRESHOLD", default=0.0)
+
+    # Active liveness for phone check-in during a class: as well as a front-on face, the
+    # student must turn their head to one side within the 15 seconds. A printed photo or a
+    # photo on a screen cannot do that; a video of the student turning still could. Off by
+    # default so the usual check-in stays one look at the camera.
+    ACTIVE_LIVENESS = env_flag("ACTIVE_LIVENESS", default=False)
     # --- time ---
     # TIMEZONE is deliberately NOT a setting here, and this note is the sign saying so.
     #

@@ -1,5 +1,6 @@
 """Where the database lives, and what shape it has."""
 
+import logging
 import os
 import sqlite3
 from pathlib import Path
@@ -159,10 +160,12 @@ def upgrade_existing(db_path=None):
         if column_exists(cursor, "users", "id"):
             run_migrations(cursor)
             conn.commit()
-    except sqlite3.OperationalError:
-        # another server process got there first (the column now exists), or the file is
-        # read-only; either way /healthz says what is wrong rather than the app not starting
-        pass
+    except sqlite3.OperationalError as error:
+        # another server process adding the same column at the same moment is expected and
+        # harmless; anything else (locked, read-only, damaged) is logged, and /healthz then
+        # reports the database as out of date rather than the app refusing to start
+        if "duplicate column" not in str(error):
+            logging.getLogger(__name__).warning("could not upgrade the database: %s", error)
     finally:
         conn.close()
 

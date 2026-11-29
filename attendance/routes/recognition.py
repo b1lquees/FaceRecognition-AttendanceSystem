@@ -34,8 +34,12 @@ STATUS_PRIORITY = [
     "already_in", "already_out",
     "spoof", "liveness_error",
     "not_checked_in", "mismatch", "not_linked",
-    "unknown",
+    "turn_head", "unknown",
 ]
+
+# head turn (see arcface.head_turn) that counts as turned to one side, and as facing front
+TURNED = 0.25
+FACING = 0.12
 
 # During a class, a phone may send face frames only this many seconds after scanning the
 # class code. Long enough to scan and then look at the camera; far too short for a code
@@ -137,6 +141,8 @@ def result(status, name=None, distance=None, marked=False):
         mismatch       - personal mode, and the face is not the signed-in person
         code_required  - a class is running and this phone has not scanned its code
         code_expired   - the code was scanned, but more than SCAN_TO_FACE_SECONDS ago
+        turn_head      - the right face, but active liveness still needs a head turn (or a
+                         front-on look); the page keeps sending frames
 
     The outcome is its own field so the page never has to string-match on the name. A
     sentinel like "No face detected" in the name field would be both a name and a control
@@ -210,7 +216,8 @@ def checkin_code():
     session[CLASS_SCAN_KEY] = {"session_id": running["id"], "at": time.time(),
                                "nonce": secrets.token_hex(16)}
     return jsonify({"status": "ok", "course": running["course"],
-                    "seconds": SCAN_TO_FACE_SECONDS})
+                    "seconds": SCAN_TO_FACE_SECONDS,
+                    "turn_head": current_app.config["ACTIVE_LIVENESS"]})
 
 
 @recognition_bp.route("/checkin")
@@ -349,6 +356,23 @@ def recognize():
     return jsonify({"status": summarise(outcomes), "results": outcomes})
 
 
+def turned_and_facing(landmarks):
+    """Active liveness: has this scan now shown the student's face both turned and front-on?
+
+    Called only with a face that has already matched the signed-in student, so both views
+    are of the right person. The two sightings are kept with the scan in the session, so
+    they count only towards this one check-in, within its 15 seconds.
+    """
+    scan = session.get(CLASS_SCAN_KEY) or {}
+    turn = arcface.head_turn(landmarks)
+    if turn >= TURNED:
+        scan["turned"] = True
+    elif turn <= FACING:
+        scan["facing"] = True
+    session[CLASS_SCAN_KEY] = scan  # reassigned so Flask saves the changed cookie
+    return bool(scan.get("turned") and scan.get("facing"))
+
+
 def handle_one_face(rgb_frame, location, landmarks, mode, class_id=None):
     """Everything that happens to a single detected face. Returns a result dict.
 
@@ -406,6 +430,8 @@ def handle_one_face(rgb_frame, location, landmarks, mode, class_id=None):
             # who the face actually was is never worked out, so it cannot leak: a refused
             # check-in tells the signed-in user nothing about who else was in view
             return outcome("mismatch")
+        if class_id and current_app.config["ACTIVE_LIVENESS"] and not turned_and_facing(landmarks):
+            return outcome("turn_head", name=name, distance=distance)
 
     # "in" unless the page explicitly asked to check out, so a malformed or missing mode
     # falls back to the safer of the two: recording an arrival that can be corrected is

@@ -149,9 +149,7 @@ def quality_notes(label, aligned, landmarks):
         notes.append(f"{label} is too dark.")
     elif brightness > BRIGHT:
         notes.append(f"{label} is too bright.")
-    left_eye, right_eye, nose = landmarks[0], landmarks[1], landmarks[2]
-    eye_width = np.linalg.norm(right_eye - left_eye)
-    if eye_width and abs(nose[0] - (left_eye[0] + right_eye[0]) / 2) / eye_width > MAX_TURN:
+    if arcface.head_turn(landmarks) > MAX_TURN:
         notes.append(f"{label}: the head is turned to the side; a front-on photo works best.")
     return notes
 
