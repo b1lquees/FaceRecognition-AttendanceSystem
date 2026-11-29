@@ -49,13 +49,17 @@ Detailed documentation lives in [`docs/`](docs/):
   15 seconds.
 - **Door camera (kiosk) mode.** One shared camera recognises anyone enrolled.
 - **Check-in and check-out**, one record per person per day or per class, with duration.
-- **Registers:** today's view, a searchable archive, and CSV export.
+- **Registers:** today's view, a searchable archive, and CSV export with each match's
+  face distance.
 
 **Recognition**
 - **ArcFace** face recognition: 99.85% on the LFW benchmark, against 98.72% for dlib, and
-  99.37% against 94.47% on photos degraded to classroom quality.
+  99.37% against 94.47% on photos degraded to classroom quality. Searching 100 enrolled
+  people, no stranger was accepted.
 - **Anti-spoofing** with our own model, trained on the LCC-FASD dataset, to refuse photos
   and screens. Off until calibrated for the camera in use.
+- **Optional head-turn check** for phone check-in, which a printed or on-screen photo
+  cannot pass.
 - **Enrolment from the browser**, with checks for photo quality, near-duplicate sets and
   lookalikes of people already enrolled.
 
@@ -378,39 +382,77 @@ docs/                   detailed documentation
 
 ## Roadmap
 
+Done:
+
 - [x] Application factory, browser enrolment, Docker image, CI with a Docker build
-- [x] ArcFace in place of dlib, validated on LFW
+- [x] ArcFace in place of dlib, validated on LFW (1:1) and on galleries of 40 to 300 people (1:N)
 - [x] Class check-in with rotating codes, one-use scans and 1:1 matching
 - [x] One-command HTTPS for phones; load-tested with a full class
-- [x] Our own anti-spoofing model, compared against a pretrained one
+- [x] Our own anti-spoofing model, compared against a pretrained one and tested on the webcam
+- [x] Optional head-turn check (active liveness) for phone check-in
 - [x] Account disabling, automatic database upgrades, photo-quality checks
-- [ ] Turn anti-spoofing on after live calibration
-- [ ] Retrain anti-spoofing with the app's resizing and webcam images (notebook ready)
-- [x] Measure the matching threshold on 1:N galleries of 40, 100 and 300 people
-- [x] Active liveness: an optional head-turn check for phone check-in
+
+Next:
+
+- [ ] Turn anti-spoofing on after live calibration on the classroom webcam
+- [ ] Retrain anti-spoofing with the app's exact resizing and webcam images (notebook ready)
+- [ ] A face photo in the repository, used with consent, so CI runs the real-face tests
+- [ ] Ask for two matching frames in a row, and a clear margin over the next-closest person,
+      before kiosk mode names someone
 
 ## Team
 
-| | Role |
+| | Contributions |
 | --- | --- |
-| **Bilquees** ([b1lquees](https://github.com/b1lquees)) | Application, recognition (ArcFace), class check-in, deployment, security |
-| **Hajrah** ([HajrahEjaz](https://github.com/HajrahEjaz)) | Anti-spoofing model: dataset, training, evaluation |
+| **Bilquees** ([b1lquees](https://github.com/b1lquees)) | <ul><li>Flask application, database, accounts and admin pages</li><li>Switch from dlib to ArcFace, with the LFW (1:1) and 1:N benchmarks</li><li>Class check-in: rotating QR codes, one-use scans, 1:1 face matching</li><li>Enrolment with photo-quality and lookalike checks</li><li>HTTPS demo with <code>start.bat</code>, Docker deployment and load testing</li><li>Security: CSRF, rate limits, audit trail, account disabling, review fixes</li><li>Integrating and testing the anti-spoofing model in the app; optional head-turn check</li></ul> |
+| **Hajrah** ([HajrahEjaz](https://github.com/HajrahEjaz)) | <ul><li>Anti-spoofing model: chose the LCC-FASD dataset and fine-tuned MobileNetV2 in Google Colab</li><li>Evaluated it (APCER, BPCER, ACER) against the pretrained facenox model it replaced</li><li>Retrained a second version with validation split by person, and compared both</li><li>Exported the model to ONNX for the app and documented the results</li></ul> |
 
 ## Credits and licence
 
-- Face detection and recognition: [InsightFace](https://github.com/deepinsight/insightface)
-  `buffalo_l` models (SCRFD and ArcFace). The weights are for non-commercial research use
-  only and are downloaded, not included. Pre- and post-processing follows InsightFace's MIT
-  code.
-- dlib via [`face_recognition`](https://github.com/ageitgey/face_recognition), used by the
-  benchmark and some scripts.
-- Anti-spoofing: our model, fine-tuned from torchvision's MobileNetV2 (BSD-3-Clause) on
-  LCC-FASD. The replaced [facenox model](https://github.com/facenox/face-antispoof-onnx)
-  (Apache 2.0) is kept for comparison, with `LICENSE-antispoof.txt`.
+### Models
+
+- **Face detection and recognition:** [InsightFace](https://github.com/deepinsight/insightface)
+  `buffalo_l` (SCRFD detector, ArcFace ResNet-50 recogniser). The weights are for
+  non-commercial research use only and are downloaded, not included. The pre- and
+  post-processing in `attendance/arcface.py` follows InsightFace's MIT-licensed code.
+- **Anti-spoofing:** our own model, fine-tuned from torchvision's ImageNet
+  [MobileNetV2](https://pytorch.org/vision/stable/models/mobilenetv2.html) (BSD-3-Clause).
+  The pretrained model it replaced,
+  [facenox/face-antispoof-onnx](https://github.com/facenox/face-antispoof-onnx) (Apache 2.0),
+  is kept for comparison with its licence in `LICENSE-antispoof.txt`.
+- **Earlier recognition and the benchmark baseline:** [dlib](http://dlib.net/) via
+  [`face_recognition`](https://github.com/ageitgey/face_recognition).
+
+### Datasets
+
+Used for training and evaluation only; none of their images are in this repository.
+
+- **LCC-FASD** (Large Crowdcollected Facial Anti-Spoofing Dataset), Timoshenko et al.,
+  [arXiv:1812.00408](https://arxiv.org/abs/1812.00408): training and testing the
+  anti-spoofing model.
+- **LFW** (Labeled Faces in the Wild), Huang, Ramesh, Berg and Learned-Miller, University of
+  Massachusetts Amherst, 2007, [deep-funnelled version](https://vis-www.cs.umass.edu/lfw/):
+  the dlib and ArcFace comparison and the 1:N measurement.
+
+### Libraries and tools
+
+- [Flask](https://flask.palletsprojects.com/), [OpenCV](https://opencv.org/),
+  [NumPy](https://numpy.org/), [ONNX Runtime](https://onnxruntime.ai/) and
+  [Pillow](https://python-pillow.org/) in the app; [PyTorch](https://pytorch.org/) and
+  [Google Colab](https://colab.research.google.com/) for training.
 - Class codes: [PyOTP](https://github.com/pyauth/pyotp). QR codes:
-  [qrcode](https://github.com/lincolnloop/python-qrcode) and
-  [jsQR](https://github.com/cozmo/jsQR) (Apache 2.0, licence in `attendance/static/vendor/`).
+  [qrcode](https://github.com/lincolnloop/python-qrcode), and
+  [jsQR](https://github.com/cozmo/jsQR) in the browser (Apache 2.0, licence in
+  `attendance/static/vendor/`).
+- Serving: [waitress](https://github.com/Pylons/waitress) and
+  [gunicorn](https://gunicorn.org/); [Caddy](https://caddyserver.com/) for TLS;
+  [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
+  for the HTTPS demo.
+- Testing and CI: [pytest](https://pytest.org/), [ruff](https://docs.astral.sh/ruff/),
+  GitHub Actions.
+
+### Licence
 
 The code is released under the MIT licence: see [LICENSE](LICENSE). The licence does not
-cover the third-party model weights above, or any face images, encodings or attendance
-data, none of which are in this repository.
+cover the third-party model weights or datasets above, or any face images, encodings or
+attendance data, none of which are in this repository.
