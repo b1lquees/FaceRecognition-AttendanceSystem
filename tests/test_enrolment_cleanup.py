@@ -11,7 +11,7 @@ from attendance.enrolment import EnrolmentError, enrol, remove_person
 def fake_faces(monkeypatch):
     """Every photo is 'a face', so these run without the models or real photos."""
     vector = np.ones(512) / np.sqrt(512)
-    monkeypatch.setattr(enrolment, "encode_photo", lambda data, filename="": vector)
+    monkeypatch.setattr(enrolment, "encode_photo", lambda data, filename="", notes=None: vector)
 
 
 def photo_files(storage):
@@ -64,3 +64,37 @@ def test_leftover_photos_can_be_removed_from_the_admin_page(client, login, stora
 
     assert b"Carol" in client.get("/admin/enrol").data
     assert client.get("/admin/enrol/remove?name=Carol").status_code == 200
+
+
+# --- photo quality ---------------------------------------------------------------------
+
+FRONT_ON = np.array([[38, 52], [74, 52], [56, 72], [42, 92], [70, 92]], dtype=np.float32)
+
+
+def textured(level):
+    """A sharp 112x112 'face' of the given average brightness."""
+    rng = np.random.default_rng(0)
+    grey = np.clip(level + rng.normal(0, 25, (112, 112)), 0, 255).astype(np.uint8)
+    return np.dstack([grey] * 3)
+
+
+def test_a_good_photo_draws_no_comment():
+    assert enrolment.quality_notes("a.jpg", textured(128), FRONT_ON) == []
+
+
+def test_a_blurry_photo_is_called_out():
+    blurry = np.full((112, 112, 3), 128, np.uint8)
+
+    assert any("blurry" in note for note in enrolment.quality_notes("a.jpg", blurry, FRONT_ON))
+
+
+def test_dark_and_bright_photos_are_called_out():
+    assert any("dark" in n for n in enrolment.quality_notes("a.jpg", textured(20), FRONT_ON))
+    assert any("bright" in n for n in enrolment.quality_notes("a.jpg", textured(235), FRONT_ON))
+
+
+def test_a_head_turned_to_the_side_is_called_out():
+    turned = FRONT_ON.copy()
+    turned[2, 0] = 72  # the nose far towards one eye
+
+    assert any("turned" in n for n in enrolment.quality_notes("a.jpg", textured(128), turned))

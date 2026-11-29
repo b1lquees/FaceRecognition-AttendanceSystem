@@ -11,7 +11,7 @@ browser's, so nothing needs installing on the machine people walk up to: frames 
 to the server, matched against enrolled faces, and written to a register that
 administrators can export as CSV.
 
-**Status:** working and tested, actively developed. 676 automated tests run on every push,
+**Status:** working and tested, actively developed. 681 automated tests run on every push,
 on Ubuntu and Windows, alongside `ruff` and a job that builds the Docker image and starts
 it. Anti-spoofing is measured but disabled — see [Anti-spoofing](#anti-spoofing) — and the
 constraints under [Known limitations](#known-limitations) are worth reading before
@@ -290,11 +290,13 @@ are here to size a deployment, not to claim throughput: all of them describe one
 | Archive page size | 50 rows | Paged and searched in SQL rather than in the browser |
 | Worker timeout | 60 s | gunicorn `--timeout`, which reaps a worker wedged mid-request |
 | Session lifetime | 7 days | An absolute ceiling from login; traffic does not extend it |
-| A class at once | 40 phones in ~15 s on 2 CPU cores | `scripts/load_test.py`: 40 students sending the class code and a face at the same moment; one alone takes ~0.4 s |
+| A class at once | 39 phones in 9.3 s on 8 CPU cores | `scripts/load_test.py`: 40 students sending the class code and a face at the same moment, with 2 threads per face check (what `start.bat` uses); one alone takes ~0.4 s |
 
 Recognition runs synchronously in the request thread, so that ~0.25 seconds is a worker
-occupied, and the CPU is the limit. On a 2-core machine, 40 students checking in at the
-same moment are all done in about 15 seconds; the slowest waits close to the 15-second
+occupied, and the CPU is the limit. On the 8-core development laptop, 39 students checking
+in at the same moment were all done in 9.3 seconds, the typical student waiting 5.5; with
+every face check allowed every core it was 12.2 s, which is why `start.bat` uses 2 threads
+per check. A 2-core machine would be several times slower and close to the 15-second
 limit between scanning the code and the face check, so a bigger class at once, or a
 slower machine, means a few phones are asked to scan again. Real classes do not all scan
 in the same second, and more cores help directly. Run `python scripts/load_test.py` to
@@ -307,7 +309,9 @@ measure your own machine.
 The **Enrol** page at `/admin/enrol` takes photo uploads and makes someone recognisable
 immediately, with no restart. Several photos at different angles and in different lighting
 matter far more than one perfect one, and the page says so when an uploaded set is too
-similar to teach the recogniser anything. It also warns when the photos match somebody
+similar to teach the recogniser anything, when there are fewer than three, and when a photo
+is blurry, too dark or bright, or the head is turned; a face too small to learn from is
+refused. It also warns when the photos match somebody
 already enrolled under another name, because one person enrolled twice gets their
 attendance split between the two names.
 
@@ -754,7 +758,7 @@ pip install -r requirements-dev.txt
 pytest -v
 ```
 
-676 tests covering attendance de-duplication, recognition of unknown faces, password
+681 tests covering attendance de-duplication, recognition of unknown faces, password
 hashing, route-level authentication and authorisation, schema migrations, timezone
 handling, enrolment validation, the stylesheet's own invariants and the calibration
 arithmetic. Every test runs against a throwaway database in pytest's temporary directory,
@@ -775,11 +779,14 @@ them rather than a broken test.
 Real constraints, not nearly-finished work. Worth reading before using this anywhere that
 matters.
 
-- **Anti-spoofing ships off, and on the camera it was measured against it has to stay
-  off.** With `LIVENESS_ENABLED=0`, the default, holding a photo up to the camera marks
-  that person present. It has been calibrated rather than left unmeasured, and the
-  measurement said no — see [Anti-spoofing](#anti-spoofing). Calibrate your own camera
-  before assuming it behaves the same.
+- **Anti-spoofing is off until it has been calibrated on the camera in use.** With
+  `LIVENESS_ENABLED=0`, the default, holding a photo up to the camera marks that person
+  present. With the earlier facenox model, calibration said no: real and fake scores
+  overlapped. Our own model separated them on the development webcam's frames (real faces
+  −2.31 to +0.22, phone screens at most −3.84; see [Anti-spoofing](#anti-spoofing)), but
+  that is 40 frames from one sitting, so it is switched on only after a live
+  `scripts/calibrate_liveness.py` run gives a threshold. Every camera needs its own: a
+  retrained model that scored better on the dataset scored worse on this webcam.
 - **Phone check-in proves the student can see the classroom screen, not that they are in
   the room.** During a class, a phone must scan the code on the classroom screen, which
   changes every 30 seconds with no grace period, and send the signed-in student's live
@@ -793,13 +800,23 @@ matters.
   room. Outside a class, phone check-in has no code at all, so it proves only who, not
   where. See
   [Where a check-in may come from](docs/security.md#where-a-check-in-may-come-from).
+  What narrows it in practice: `CHECKIN_NETWORKS` set to the campus Wi-Fi, the teacher
+  comparing the register with the room, or kiosk mode where it matters most. Closing it
+  fully needs proof of presence the phone cannot fake, such as a Bluetooth beacon in the
+  room.
 - **Recognition runs synchronously in the request thread.** About 0.25 s per face, and the
-  CPU is the limit: 40 phones at the same moment take about 15 seconds on 2 cores, close to
-  the 15-second scan-to-face limit (see [Performance](#performance)). Fine for a classroom;
-  a whole school checking in at once would need more cores or a job queue.
+  CPU is the limit. Measured with `scripts/load_test.py` on an 8-core laptop, 39 students
+  checking in at the same moment were all done in 9.3 s (typical wait 5.5 s), inside the
+  15-second scan-to-face limit; a 2-core machine would be several times slower (see
+  [Performance](#performance)). Fine for a classroom; a whole school checking in at once
+  would need more cores, worker processes with a job queue, or a GPU.
 - **SQLite suits a single classroom-sized deployment.** WAL mode and a busy timeout remove
   the everyday contention, but this is not a multi-site or high-concurrency design.
-- **Recognition accuracy depends heavily on enrolment photo quality.**
+- **Recognition accuracy depends heavily on enrolment photo quality.** Enrolment refuses a
+  face under 60 pixels tall, and warns about blurry, too dark or too bright photos, heads
+  turned to the side, near-identical sets, fewer than three photos and lookalikes of
+  someone already enrolled. These are warnings, not guarantees: the checks are simple
+  measurements, and an admin may have no better photo.
 
 ## Roadmap
 

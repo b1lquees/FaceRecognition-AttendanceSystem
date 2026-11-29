@@ -15,6 +15,7 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 from . import arcface
@@ -129,13 +130,40 @@ def validate_name(name):
     return name
 
 
-def encode_photo(data, filename=""):
+# photo quality. A face smaller than this many pixels tall is refused: there is too little
+# detail in it to learn from. The rest only warn, because an admin may have no better photo.
+MIN_FACE_PIXELS = 60
+MIN_SHARPNESS = 30        # variance of the Laplacian on the 112x112 aligned face; lower is blurrier
+DARK, BRIGHT = 50, 210    # mean grey level of the aligned face, 0..255
+MAX_TURN = 0.3            # how far the nose sits from between the eyes, in eye-widths
+
+
+def quality_notes(label, aligned, landmarks):
+    """Warnings about a photo that was usable but will make recognition weaker."""
+    grey = cv2.cvtColor(aligned, cv2.COLOR_RGB2GRAY)
+    notes = []
+    if cv2.Laplacian(grey, cv2.CV_64F).var() < MIN_SHARPNESS:
+        notes.append(f"{label} looks blurry.")
+    brightness = grey.mean()
+    if brightness < DARK:
+        notes.append(f"{label} is too dark.")
+    elif brightness > BRIGHT:
+        notes.append(f"{label} is too bright.")
+    left_eye, right_eye, nose = landmarks[0], landmarks[1], landmarks[2]
+    eye_width = np.linalg.norm(right_eye - left_eye)
+    if eye_width and abs(nose[0] - (left_eye[0] + right_eye[0]) / 2) / eye_width > MAX_TURN:
+        notes.append(f"{label}: the head is turned to the side; a front-on photo works best.")
+    return notes
+
+
+def encode_photo(data, filename="", notes=None):
     """Turn one uploaded image into a single face encoding.
 
     Raises EnrolmentError if the bytes are not a decodable image, or do not contain
     exactly one face. Exactly one matters in both directions: zero means there is nothing
     to learn, and two or more means we cannot tell which face is the person being
-    enrolled -- guessing would quietly teach the system the wrong face.
+    enrolled -- guessing would quietly teach the system the wrong face. A face too small to
+    learn from is refused too. Pass a list as `notes` to collect quality warnings.
     """
     label = filename or "photo"
 
@@ -159,8 +187,16 @@ def encode_photo(data, filename=""):
     if len(faces) > 1:
         raise EnrolmentError(f"{label}: {len(faces)} faces found, need exactly one.")
 
-    _, landmarks = faces[0]
-    return arcface.encode(rgb, landmarks)  # 512 numbers
+    (top, _, bottom, _), landmarks = faces[0]
+    if bottom - top < MIN_FACE_PIXELS:
+        raise EnrolmentError(
+            f"{label}: the face is too small ({bottom - top} pixels tall); use a closer photo."
+        )
+
+    aligned = arcface.align(rgb, landmarks)
+    if notes is not None:
+        notes.extend(quality_notes(label, aligned, landmarks))
+    return arcface.embed(aligned)  # 512 numbers
 
 
 def person_directory(name):
@@ -270,10 +306,11 @@ def variety_warning(name, encodings):
     or stand nearer the window. Saying so at upload time is the only moment anybody is in a
     position to do something about it.
     """
-    if len(encodings) < 2:
+    if len(encodings) < 3:
+        count = "one photo" if len(encodings) == 1 else "two photos"
         return (
-            f"{name} has only one photo on file. Recognition gets much more reliable "
-            "with several, taken at different angles and in different lighting."
+            f"{name} has only {count} on file. Recognition gets much more reliable "
+            "with three or more, taken at different angles and in different lighting."
         )
 
     if spread(encodings) < MIN_USEFUL_SPREAD:
@@ -347,6 +384,7 @@ def enrol(name, photos):
 
     accepted = []
     problems = []
+    quality = []  # usable photos that will still make recognition weaker
 
     for filename, data in photos:
         suffix = Path(filename or "").suffix.lower()
@@ -354,7 +392,7 @@ def enrol(name, photos):
             problems.append(f"{filename or 'photo'}: must be .jpg, .jpeg or .png.")
             continue
         try:
-            accepted.append((suffix, data, encode_photo(data, filename)))
+            accepted.append((suffix, data, encode_photo(data, filename, notes=quality)))
         except EnrolmentError as error:
             problems.append(str(error))
 
@@ -406,7 +444,8 @@ def enrol(name, photos):
     # judged on everything on file for this person, not just this upload: adding one more
     # angle to an already varied set is fine, and adding a fifth copy of the same shot is
     # not, and only the whole set can tell those apart
-    advice = " ".join(note for note in (lookalike, variety_warning(name, on_file)) if note) or None
+    advice = " ".join(note for note in (lookalike, variety_warning(name, on_file), *quality)
+                      if note) or None
 
     # so the person appears in the admin link dropdown straight away, rather than only
     # after they have been recognised once. Outside the lock deliberately -- this writes to

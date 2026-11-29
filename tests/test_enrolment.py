@@ -309,16 +309,20 @@ def test_near_identical_photos_are_called_out():
     same = unit(0)
     barely_different = unit(0.02)    # about what two frames a second apart look like
 
-    advice = variety_warning("Alice", [same, barely_different])
+    advice = variety_warning("Alice", [same, barely_different, same])
 
     assert advice is not None
     assert "nearly identical" in advice
 
 
-def test_a_varied_set_draws_no_comment():
-    a, b = unit(0), unit(0.3)        # the same face in different light and angle
+def test_two_photos_are_called_out_as_thin_too():
+    assert "two photos" in variety_warning("Alice", [unit(0), unit(0.3)])
 
-    assert variety_warning("Alice", [a, b]) is None
+
+def test_a_varied_set_draws_no_comment():
+    a, b, c = unit(0), unit(0.3), unit(0.3, axis=3)  # one face, different light and angles
+
+    assert variety_warning("Alice", [a, b, c]) is None
 
 
 # it advises, it does not refuse: five near-identical photos beat none at all, and an
@@ -430,7 +434,7 @@ def test_two_enrolments_at_once_do_not_lose_one(temp_db, storage, monkeypatch):
     monkeypatch.setattr(
         enrolment,
         "encode_photo",
-        lambda data, filename="": np.random.rand(recognition.ENCODING_LENGTH),
+        lambda data, filename="", notes=None: np.random.rand(recognition.ENCODING_LENGTH),
     )
 
     # widen the window so the two genuinely overlap rather than missing each other
@@ -490,7 +494,8 @@ def test_adding_photos_to_the_same_name_is_not_a_lookalike():
 def test_enrolling_a_lookalike_warns_but_still_enrols(temp_db, storage, monkeypatch):
     save_known_encodings({"Ali": [unit(0)]}, recognition.ENCODINGS_FILE)
     faces = iter([unit(0.2), unit(0.5, axis=3)])
-    monkeypatch.setattr(enrolment, "encode_photo", lambda data, filename="": next(faces))
+    monkeypatch.setattr(enrolment, "encode_photo",
+                        lambda data, filename="", notes=None: next(faces))
 
     name, added, problems, advice = enrol("Ali Khan", [("a.jpg", b"x"), ("b.jpg", b"y")])
 
