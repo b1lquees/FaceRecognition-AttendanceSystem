@@ -217,10 +217,13 @@ def remove_person(name):
     # supposed to be the thing that stops them being recognised.
     with encoding_write_lock():
         known = load_known_encodings()
-        if name not in known:
+        if name not in known and not directory.is_dir():
             raise EnrolmentError(f"{name!r} is not enrolled.")
-        del known[name]
-        save_known_encodings(known)
+        # photos with no encodings (left by an enrolment that failed part-way) are removed
+        # too, so the admin page can clear them up rather than them staying on disk forever
+        if name in known:
+            del known[name]
+            save_known_encodings(known)
 
     if directory.is_dir():
         shutil.rmtree(directory)
@@ -308,6 +311,20 @@ def lookalike_warning(name, new_encodings, known):
     )
 
 
+def enrolled_names():
+    """Everyone with encodings or a photo folder, so leftover photos show up to be removed."""
+    names = set(load_known_encodings())
+    if KNOWN_FACES_DIR.is_dir():
+        names |= {path.name for path in KNOWN_FACES_DIR.iterdir() if path.is_dir()}
+    return sorted(names)
+
+
+def case_twin(name):
+    """An enrolled name equal to this one except for capitals ("Alice" for "alice"), or None."""
+    return next((other for other in enrolled_names()
+                 if other != name and other.lower() == name.lower()), None)
+
+
 def enrol(name, photos):
     """Add or extend a person. photos is a list of (filename, bytes).
 
@@ -346,25 +363,45 @@ def enrol(name, photos):
             "No usable photos. " + " ".join(problems)
         )
 
+    # "alice" and "Alice" share one folder on Windows and macOS but would be two people in
+    # the encodings and the register, so a name differing only in capitals is refused
+    same_name = case_twin(name)
+    if same_name:
+        raise EnrolmentError(
+            f"Already enrolled as {same_name!r}: use exactly that name to add photos."
+        )
+
     person_dir = KNOWN_FACES_DIR / name
     person_dir.mkdir(parents=True, exist_ok=True)
 
     # the uploaded filename is never used on disk. it is attacker-controlled, and a
     # random name also means two uploads called photo.jpg cannot overwrite each other.
+    written = []
     for suffix, data, _ in accepted:
-        (person_dir / f"{uuid.uuid4().hex}{suffix}").write_bytes(data)
+        path = person_dir / f"{uuid.uuid4().hex}{suffix}"
+        path.write_bytes(data)
+        written.append(path)
 
     # read, change, write -- one writer at a time, or two overlapping enrolments lose
     # one of themselves. Only the three steps that touch the cache are inside: encoding
     # the photos above is the slow part and holding the lock through it would make every
     # other writer wait out somebody else's upload.
-    with encoding_write_lock():
-        known = load_known_encodings()
-        new_encodings = [encoding for _, _, encoding in accepted]
-        lookalike = lookalike_warning(name, new_encodings, known)
-        known.setdefault(name, []).extend(new_encodings)
-        save_known_encodings(known)
-        on_file = known[name]
+    try:
+        with encoding_write_lock():
+            known = load_known_encodings()
+            new_encodings = [encoding for _, _, encoding in accepted]
+            lookalike = lookalike_warning(name, new_encodings, known)
+            known.setdefault(name, []).extend(new_encodings)
+            save_known_encodings(known)
+            on_file = known[name]
+    except Exception:
+        # the encodings were not saved, so the photos just written would sit on disk with
+        # nothing pointing at them: take them back out, and the folder if it is now empty
+        for path in written:
+            path.unlink(missing_ok=True)
+        if not any(person_dir.iterdir()):
+            person_dir.rmdir()
+        raise
 
     # judged on everything on file for this person, not just this upload: adding one more
     # angle to an already varied set is fine, and adding a fifth copy of the same shot is

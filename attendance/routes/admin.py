@@ -24,7 +24,14 @@ from ..auth_db import (
     set_disabled,
 )
 from ..decorators import admin_required
-from ..enrolment import MAX_PHOTOS, EnrolmentError, enrol, remove_person
+from ..enrolment import (
+    MAX_PHOTOS,
+    EnrolmentError,
+    enrol,
+    enrolled_names,
+    person_directory,
+    remove_person,
+)
 from ..pagination import paginate
 from ..recognition import get_known_encodings
 
@@ -132,7 +139,7 @@ def enrol_person():
                 "admin_enrol.html",
                 error=str(error),
                 name=request.form.get("name", ""),
-                enrolled=sorted(get_known_encodings()),
+                enrolled=enrolled_names(),
                 max_photos=MAX_PHOTOS,
             ), 400
 
@@ -151,7 +158,7 @@ def enrol_person():
 
     return render_template(
         "admin_enrol.html",
-        enrolled=sorted(get_known_encodings()),
+        enrolled=enrolled_names(),
         max_photos=MAX_PHOTOS,
     )
 
@@ -182,14 +189,14 @@ def remove_enrolled_person():
         )
         return redirect(url_for("admin.enrol_person"))
 
-    known = get_known_encodings()
-    if name not in known:
+    if name not in enrolled_names():
         flash(f"{name!r} is not enrolled.", "error")
         return redirect(url_for("admin.enrol_person"))
 
-    return render_template(
-        "admin_remove.html", name=name, photo_count=len(known[name])
-    )
+    # photos on file; for a folder left behind by a failed enrolment, the files in it
+    known = get_known_encodings()
+    photo_count = len(known[name]) if name in known else len(list(person_directory(name).iterdir()))
+    return render_template("admin_remove.html", name=name, photo_count=photo_count)
 
 
 @admin_bp.route("/users/<int:user_id>/link", methods=["POST"])
