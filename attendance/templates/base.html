@@ -229,6 +229,10 @@
                href="{{ url_for('admin.users') }}">
                 <svg class="nav-icon" aria-hidden="true"><use href="#i-accounts" /></svg>Accounts
             </a>
+            <a class="nav-link {{ 'is-active' if active_page == 'ask' }}"
+               href="{{ url_for('records.ask_register') }}">
+                <svg class="nav-icon" aria-hidden="true"><use href="#i-archive" /></svg>Ask
+            </a>
             <a class="nav-link" href="{{ url_for('records.export_attendance') }}">
                 <svg class="nav-icon" aria-hidden="true"><use href="#i-export" /></svg>Export CSV
             </a>

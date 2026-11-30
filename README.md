@@ -9,7 +9,7 @@ scanning a rotating class code and passing a face check, or at a shared camera b
 Administrators enrol people from the browser, run classes, and export the register as CSV.
 
 Built with Flask, ArcFace (InsightFace models on ONNX Runtime), OpenCV and SQLite.
-690 automated tests run on every push, on Ubuntu and Windows, alongside `ruff` and a Docker
+704 automated tests run on every push, on Ubuntu and Windows, alongside `ruff` and a Docker
 build.
 
 ![The camera page](docs/screenshots/camera.png)
@@ -60,6 +60,8 @@ Detailed documentation lives in [`docs/`](docs/):
   and screens. Off until calibrated for the camera in use.
 - **Optional head-turn check** for phone check-in, which a printed or on-screen photo
   cannot pass.
+- **Generative AI for teachers:** plain-English questions about attendance, turned into
+  database queries by Gemini and checked before they run.
 - **Enrolment from the browser**, with checks for photo quality, near-duplicate sets and
   lookalikes of people already enrolled.
 
@@ -184,6 +186,7 @@ command line.
 | `/attendance/today`, `/attendance/all` | any user | Today's register and the searchable archive |
 | `/account/password` | any user | Change your own password |
 | `/attendance/export` | admin | CSV download |
+| `/attendance/ask` | admin | Ask the register a question in plain English |
 | `/classes/` | admin | Start a class and open its classroom screen |
 | `/admin/enrol` | admin | Add or remove a person |
 | `/admin/users` | admin | Approve, link, disable and enable accounts |
@@ -250,6 +253,10 @@ Face photos and encodings are biometric data.
   name, times, class and match distance; for accounts a password hash, never the password.
 - **Removing someone:** **Enrol → Remove** deletes their photos and face data immediately.
   Their past attendance stays as history; `scripts/reset_attendance.py NAME` deletes that too.
+- **Ask the register** sends Gemini only the question and the table layout, never names or
+  records; the query it writes runs on this machine, read-only, and cannot see passwords or
+  class secrets. Gemini's free tier may use prompts to improve Google's models, so teachers
+  should not type personal details into a question.
 - **Backups contain biometric data too:** see [docs/backup-restore.md](docs/backup-restore.md).
 
 ## Configuration
@@ -264,6 +271,8 @@ Set as environment variables.
 | `LIVENESS_ENABLED` | `0` | Anti-spoofing. Calibrate before turning on. |
 | `LIVENESS_THRESHOLD` | `0.0` | Score above which a face counts as real. Higher is stricter. |
 | `ACTIVE_LIVENESS` | `0` | Phone check-in also needs a head turn to one side, which a photo cannot do. |
+| `GEMINI_API_KEY` | unset | Turns on **Ask** (plain-English questions). Free key from [Google AI Studio](https://aistudio.google.com/apikey). |
+| `GEMINI_MODEL` | latest Flash, with fallbacks | The Gemini model **Ask** uses; unset, a busy model falls back to another Flash model. |
 | `CHECKIN_NETWORKS` | unset | Comma-separated networks allowed to check in, e.g. the campus Wi-Fi `10.0.0.0/8`. |
 | `TRUSTED_PROXY_HOPS` | `0` (`1` under compose) | Number of reverse proxies in front. Never set it higher than the real number. |
 | `ARCFACE_THREADS` | all cores (`2` in `start.bat`) | CPU threads per face check. |
@@ -318,7 +327,7 @@ mode. See [docs/backup-restore.md](docs/backup-restore.md).
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q          # 690 tests, each on a throwaway database
+pytest -q          # 704 tests, each on a throwaway database
 ruff check .
 ```
 
@@ -390,6 +399,7 @@ Done:
 - [x] One-command HTTPS for phones; load-tested with a full class
 - [x] Our own anti-spoofing model, compared against a pretrained one and tested on the webcam
 - [x] Optional head-turn check (active liveness) for phone check-in
+- [x] Plain-English questions about the register, answered with Gemini
 - [x] Account disabling, automatic database upgrades, photo-quality checks
 
 Next:
@@ -448,6 +458,7 @@ Used for training and evaluation only; none of their images are in this reposito
   [gunicorn](https://gunicorn.org/); [Caddy](https://caddyserver.com/) for TLS;
   [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
   for the HTTPS demo.
+- Plain-English questions: Google's [Gemini API](https://ai.google.dev/).
 - Testing and CI: [pytest](https://pytest.org/), [ruff](https://docs.astral.sh/ruff/),
   GitHub Actions.
 

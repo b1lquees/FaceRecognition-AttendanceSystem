@@ -41,3 +41,6 @@ attendance/models/arcface/
 # local helper files, not part of the project
 Claude outputs/
 .claude/settings.local.json
+
+# Gemini API key for the Ask page: a secret
+.gemini_key

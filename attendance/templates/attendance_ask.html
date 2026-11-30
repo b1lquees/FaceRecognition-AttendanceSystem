@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Ask the Register{% endblock %}
+{% set active_page = 'ask' %}
+
+{% block content %}
+<header>
+    <div class="eyebrow">Administration</div>
+    <h1>Ask the Register</h1>
+    <p class="subtitle">Ask a question in plain English; Gemini writes the query and it runs here, read only</p>
+</header>
+
+{% if disabled %}
+<div class="flash flash-warn">
+    Not set up: get a free key at aistudio.google.com/apikey, then set
+    <span class="mono">GEMINI_API_KEY</span> before starting the app.
+</div>
+{% else %}
+
+{% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+
+<div class="card">
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('records.ask_register') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <label class="field">
+                <span>Question</span>
+                <input type="text" name="question" required maxlength="300" value="{{ question or '' }}"
+                       placeholder="e.g. Who missed more than 2 classes this week?">
+                <small>Only the question and the table layout go to Gemini, never names or records.</small>
+            </label>
+            <button class="btn btn-primary" type="submit">Ask</button>
+        </form>
+    </div>
+</div>
+
+{% if columns %}
+<div class="card">
+    <div class="card-head">
+        <span class="card-title">{{ explanation or 'Answer' }}</span>
+        <span class="mono">{{ rows|length }} row{{ '' if rows|length == 1 else 's' }}{{ ' (first ' ~ max_rows ~ ')' if rows|length == max_rows }}</span>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>{% for column in columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>{% for value in row %}<td>{{ '' if value is none else value }}</td>{% endfor %}</tr>
+                {% else %}
+                <tr><td colspan="{{ columns|length }}">No matching records.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="note">Query Gemini wrote: <span class="mono">{{ sql }}</span></p>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

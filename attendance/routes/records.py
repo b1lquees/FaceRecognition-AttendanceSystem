@@ -1,18 +1,22 @@
 """Viewing and exporting attendance records."""
 
 import csv
+import datetime
 import io
 
 from flask import Blueprint, Response, render_template, request
 
+from .. import ask
 from ..attendance_db import (
     PAGE_SIZE,
     archive_summary,
     get_all_attendance,
     get_todays_attendance,
 )
+from ..audit import audit
 from ..clock import local_date
 from ..decorators import admin_required, login_required
+from ..ratelimit import rate_limit
 
 records_bp = Blueprint("records", __name__)
 
@@ -91,3 +95,30 @@ def export_attendance():
         # browser download the response as a file instead of displaying it
         headers={"Content-Disposition": "attachment; filename=attendance.csv"},
     )
+
+
+@records_bp.route("/attendance/ask", methods=["GET", "POST"])
+@admin_required
+# Gemini's free tier allows only a few requests a minute, so this stays well inside it
+@rate_limit(limit=10, per_seconds=60, template="attendance_ask.html")
+def ask_register():
+    """A question in plain English, answered from the register (see attendance/ask.py)."""
+    if not ask.enabled():
+        return render_template("attendance_ask.html", disabled=True)
+    if request.method == "GET":
+        return render_template("attendance_ask.html")
+
+    question = request.form.get("question", "").strip()[:300]
+    if not question:
+        return render_template("attendance_ask.html", error="Type a question first.")
+    audit("register.asked", question=question)
+    try:
+        sql, explanation = ask.ask_gemini(question, datetime.date.fromisoformat(local_date()))
+        if not sql:
+            raise ask.AskError(explanation or "That can't be answered from the register.")
+        columns, rows = ask.run_query(sql)
+    except ask.AskError as error:
+        return render_template("attendance_ask.html", question=question, error=str(error))
+    return render_template("attendance_ask.html", question=question, sql=sql,
+                           explanation=explanation, columns=columns, rows=rows,
+                           max_rows=ask.MAX_ROWS)
