@@ -35,6 +35,24 @@ def register_error_handlers(app):
             ),
         ), 404
 
+    # mostly a form submitted from a page opened before the session ended (signed out, the
+    # app restarted, or the password changed on another device), so say that in plain words
+    @app.errorhandler(400)
+    def bad_request(error):
+        if wants_json():
+            return {"error": error.description}, 400
+        csrf = "CSRF" in (error.description or "")
+        return render_template(
+            "error.html",
+            code=400,
+            title="Please try that again" if csrf else "Bad request",
+            message=(
+                "This page was opened before your session ended, so it could not be sent. "
+                "Go back, reload the page (sign in again if asked) and try once more."
+                if csrf else error.description
+            ),
+        ), 400
+
     @app.errorhandler(413)
     def too_large(error):
         megabytes = MAX_PHOTO_BYTES // (1024 * 1024)

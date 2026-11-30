@@ -127,3 +127,11 @@ def test_a_json_caller_gets_json_for_oversized_uploads(client, login, csrf):
 
     assert response.status_code == 413
     assert response.mimetype == "application/json"
+
+
+def test_an_expired_form_explains_itself(client):
+    response = client.post("/login", data={"username": "x", "password": "y",
+                                           "_csrf_token": "from-an-old-page"})
+
+    assert response.status_code == 400
+    assert b"before your session ended" in response.data
