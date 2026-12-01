@@ -40,6 +40,22 @@ scores differed by at most 0.85 (median about 0.2), small next to the gap. Forty
 from one sitting is not a calibration, so the live procedure below decides the threshold
 before the feature is switched on.
 
+## Second webcam: a different laptop
+
+Measured on a second laptop's built-in webcam with the shipped model (version 1), using a phone screen showing the person's own face as the spoof. Two sessions of 40 real and 40 spoof frames each: a first, casual one, and a second with deliberate positioning (light on the face from the front, face filling about a third of the frame, phone held steady at the same distance).
+
+| Session | Real faces | Phone screen |
+| --- | --- | --- |
+| First (casual) | −4.89 to −0.01, median −1.63 | −9.45 to −5.81, median −8.39 |
+| Second (careful positioning) | −0.49 to +3.19, median +1.52 | −11.09 to −6.49, median −9.76 |
+
+Pooled (80 real, 80 spoof frames), the ranges separate cleanly and `--compare` suggests `-5.81`, refusing 0 of 80 real frames and admitting 0 of 80 spoof frames. The gap is only about 0.9 wide (worst real frame −4.89, best spoof frame −5.81), so a value near its middle, about `-5.35`, leaves room on both sides. In the app with `LIVENESS_ENABLED=1` and `LIVENESS_THRESHOLD=-5.35`, the real face checked in and the phone screen was refused on 8 of 8 frames (scores −5.79 to −8.79).
+
+What this adds to the measurement above:
+
+- **The threshold from the first webcam did not transfer.** `-3` separated everything on the development webcam, but here the first session's 10th percentile was −3.61, so at least 4 of 40 real frames would have been refused. The default `0.0` refused 46 of 80 real frames, and the dataset's `+1` refused more still.
+- **Positioning moved the real scores by about 3 points** (median −1.63 to +1.52), more than any threshold choice, which agrees with the finding above that the score moves with lighting more than with liveness.
+- **Limits:** one laptop and webcam, one spoof type (a phone screen), no printed photo or video replay, one lighting condition. Frame-to-frame correlation was +0.37 and +0.68 (real) and +0.21 and +0.26 (spoof), worth about 26 and 50 independent samples.
 ## With the facenox model (replaced)
 
 On the laptop webcam this was developed on, 40 samples each, a phone screen as the spoof:
