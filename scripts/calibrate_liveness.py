@@ -40,10 +40,9 @@ import time
 from pathlib import Path
 
 import cv2
-import face_recognition
 
+from attendance import arcface
 from attendance.liveness import LivenessUnavailable, score
-from attendance.recognition import DETECTION_SCALE
 
 # the saved runs live beside the script, so it makes no difference whether you run this
 # from the project root or from inside scripts/ -- both find the same two files
@@ -117,14 +116,14 @@ def main():
                 break
 
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            small = cv2.resize(rgb, (0, 0), fx=DETECTION_SCALE, fy=DETECTION_SCALE)
-            locations = face_recognition.face_locations(small)
+            # the same detector the app uses, so the face is cropped exactly as it is at
+            # check-in and the threshold this suggests is the one the app needs
+            faces = arcface.detect(rgb)
 
             status = "no face"
             colour = (0, 165, 255)
-            if locations:
-                back = 1 / DETECTION_SCALE
-                box = tuple(int(edge * back) for edge in locations[0])
+            if faces:
+                box = faces[0][0]
                 try:
                     value = score(rgb, box)
                 except LivenessUnavailable as error:

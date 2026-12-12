@@ -16,6 +16,10 @@ build.
 
 ## Contents
 
+Course sections: [Problem](#problem) · [AI techniques](#ai-techniques) ·
+[Data and licences](#data-and-licences) · [Evaluation against baselines](#evaluation-against-baselines) ·
+[Analysis](#analysis) · [Contributions](#contributions) · [Acknowledgements](#acknowledgements-and-licence)
+
 - [Features](#features)
 - [How it works](#how-it-works)
 - [Quick start](#quick-start)
@@ -28,8 +32,8 @@ build.
 - [Development](#development)
 - [Known limitations](#known-limitations)
 - [Roadmap](#roadmap)
-- [Team](#team)
-- [Credits and licence](#credits-and-licence)
+- [Contributions](#contributions)
+- [Acknowledgements and licence](#acknowledgements-and-licence)
 
 Detailed documentation lives in [`docs/`](docs/):
 
@@ -40,6 +44,108 @@ Detailed documentation lives in [`docs/`](docs/):
 | [Liveness calibration](docs/liveness-calibration.md) | Anti-spoofing results and how to calibrate a camera |
 | [Deployment](docs/deployment.md) | Certificates, the health check, running the container by hand |
 | [Backup and restore](docs/backup-restore.md) | Consistent snapshots of a live database |
+
+## Problem
+
+Taking attendance by roll call uses class time, and paper sign-in sheets are easy to cheat
+("sign me in too"). A QR code alone can be forwarded to someone at home, and face
+recognition alone accepts a photo of the student.
+
+**For whom:** teachers who want attendance taken in seconds, and students who check in on
+their own phones. **Goal:** record attendance automatically and make cheating hard: the
+right person (face), in the room during the class (a code that changes every 30 seconds),
+and a live face rather than a photo (anti-spoofing).
+
+## AI techniques
+
+| Technique | Used for | Why this choice |
+| --- | --- | --- |
+| **Deep face embeddings (CNN, ArcFace)** | Recognising who is in front of the camera: each face becomes a 512-number vector, and faces match when the cosine distance is at most 0.65 | ArcFace's angular-margin training keeps one person's vectors close and different people's far apart, which held up on low-quality classroom images where dlib did not (see the evaluation) |
+| **Face detection and alignment (SCRFD)** | Finding the face and 5 landmarks, and aligning it to 112×112 before encoding | ArcFace expects aligned faces; SCRFD finds small and dim faces that dlib's HOG detector missed |
+| **Binary classification by transfer learning (MobileNetV2)** | Anti-spoofing: real face vs photo or screen | Only about 19,000 labelled images were available; fine-tuning a network pretrained on ImageNet learns well from that, and MobileNetV2 is small enough for a laptop CPU |
+| **Large language model (Gemini), text to SQL** | **Ask**: a teacher's question in plain English becomes one read-only database query | Teachers should not need SQL; the generated query is checked and runs locally, and only the question and table layout are sent to Gemini |
+
+The full check-in pipeline is under [How it works](#how-it-works).
+
+## Data and licences
+
+| Data | Source | Size | Used for | Licence |
+| --- | --- | --- | --- | --- |
+| **LCC-FASD** | Timoshenko et al., [arXiv:1812.00408](https://arxiv.org/abs/1812.00408); Kaggle copy `aleksandrpikul222/lcc-fasd` | 18,827 face images: 1,942 real, 16,885 spoof (official train/test lists) | Training and testing the anti-spoofing model | Apache 2.0 as listed on Kaggle; research dataset |
+| **LFW** (deep-funnelled) | Huang et al., UMass Amherst, [vis-www.cs.umass.edu/lfw](https://vis-www.cs.umass.edu/lfw/) | 13,233 images of 5,749 people; 6,000 official test pairs | Comparing dlib and ArcFace (1:1), and the 1:N measurement | No explicit licence; published for research, images collected from the web |
+| **Our webcam frames** | Recorded by the team, with consent | 40 frames (development laptop) and 160 frames (second laptop), real and phone-screen | Calibrating the anti-spoofing threshold on real cameras | Not published |
+
+**Preprocessing:** faces are detected and aligned to 112×112 for ArcFace. For
+anti-spoofing, the face crop is enlarged 1.5× and letterboxed to 128×128. "Classroom"
+test images are shrunk, darkened, given sensor noise and saved as low-quality JPEG. The
+anti-spoofing data is about 9 spoofs per real face, so training uses a class-weighted loss.
+Its validation set is split by person, so nobody appears in both training and validation.
+No dataset images, and no faces of real students, are in this repository.
+
+## Evaluation against baselines
+
+**Face recognition: dlib (baseline) vs ArcFace.** LFW, 6,000 pairs, 10-fold
+cross-validated ([`scripts/benchmark_lfw.py`](scripts/benchmark_lfw.py)):
+
+| Metric | dlib (baseline) | ArcFace (ours) |
+| --- | --- | --- |
+| Accuracy, clean photos | 98.72% | **99.85%** |
+| Accuracy, classroom-quality photos | 94.47% | **99.37%** |
+| Genuine matches accepted when only 0.1% of strangers may pass, classroom quality | 54.6% | **98.9%** |
+
+**Anti-spoofing: pretrained facenox model (baseline) vs our model.** 3,000 LCC-FASD test
+images, prepared exactly as the app prepares a face, threshold 0. APCER is fakes let in,
+BPCER is real faces refused, ACER is their average:
+
+| Model | APCER | BPCER | ACER |
+| --- | --- | --- | --- |
+| facenox (baseline) | 48.0% | 7.3% | 27.6% |
+| **Ours, version 1 (shipped)** | **11.7%** | **3.3%** | **7.5%** |
+| Ours, version 2 (validation split by person) | 12.2% | 1.3% | 6.8% |
+
+**Searching everyone enrolled (1:N)**, at the 0.65 threshold
+([`scripts/benchmark_1n.py`](scripts/benchmark_1n.py)): with 40 or 100 LFW people
+enrolled, **none of about 1,500 strangers was accepted** and nobody got the wrong name, on clean
+and classroom-quality photos. With 300 people, 0.13% (clean) and 0.27% (classroom) of
+strangers were accepted.
+
+**On real webcams:** on the second laptop, the calibrated threshold (−5.35) refused 0 of 80
+real frames and accepted 0 of 80 phone-screen frames; live in the app, the phone screen was
+refused 8 times out of 8. **System:** 39 students checking in at the same moment were all
+done in 9.3 seconds on an 8-core laptop.
+
+## Analysis
+
+**What worked**
+- ArcFace removed the gap on low-quality images: at strict settings dlib accepted only
+  54.6% of genuine matches, ArcFace 98.9%.
+- Our anti-spoofing model let in a quarter as many fakes as the pretrained one (ACER
+  27.6% to 7.5%).
+- The rotating code, the 15-second window and 1:1 matching stop the common ways of cheating
+  without slowing honest students.
+
+**What failed, and what we learned**
+- **Domain shift:** version 2 of the anti-spoofing model was better on the dataset (test
+  ACER 5.4% vs 7.15%) but worse on our webcam, where its real and fake scores overlapped. A
+  better dataset score did not mean better on the camera we use, so version 1 ships.
+- **Thresholds do not transfer:** the best threshold on the dataset (+1) refused every real
+  face from our webcam, and the threshold from one laptop (−3) would have refused real faces
+  on another. Each camera has to be calibrated.
+- **Positioning matters more than expected:** how a person sits moved the anti-spoofing
+  score by about 3 points, more than any threshold choice.
+- Our first validation split put frames of the same person in training and validation, so
+  validation looked near-perfect (ACER 0.49%) while the test set gave 7.15%. Splitting by
+  person fixed the measurement.
+
+**Limitations:** see [Known limitations](#known-limitations). In short: a video call can
+relay the class code, anti-spoofing needs calibrating per camera and has not been tested
+against printed photos or video replays, recognition is CPU-bound, the ArcFace weights are
+for non-commercial use only, and the **Ask** answers have not been measured for accuracy.
+
+**Possible improvements:** retrain anti-spoofing with webcam images and the app's exact
+resizing (the notebook is ready); try AdaFace, which is designed for low-quality faces;
+require two matching frames and a clear margin over the next-closest person in kiosk mode;
+measure **Ask** on a set of questions with known answers.
 
 ## Features
 
@@ -410,14 +516,23 @@ Next:
 - [ ] Ask for two matching frames in a row, and a clear margin over the next-closest person,
       before kiosk mode names someone
 
-## Team
+## Contributions
 
 | | Contributions |
 | --- | --- |
 | **Bilquees** ([b1lquees](https://github.com/b1lquees)) | <ul><li>Flask application, database, accounts and admin pages</li><li>Switch from dlib to ArcFace, with the LFW (1:1) and 1:N benchmarks</li><li>Class check-in: rotating QR codes, one-use scans, 1:1 face matching</li><li>Enrolment with photo-quality and lookalike checks</li><li>HTTPS demo with <code>start.bat</code>, Docker deployment and load testing</li><li>Security: CSRF, rate limits, audit trail, account disabling, review fixes</li><li>Integrating and testing the anti-spoofing model in the app; optional head-turn check</li></ul> |
 | **Hajrah** ([HajrahEjaz](https://github.com/HajrahEjaz)) | <ul><li>Anti-spoofing model: chose the LCC-FASD dataset and fine-tuned MobileNetV2 in Google Colab</li><li>Evaluated it (APCER, BPCER, ACER) against the pretrained facenox model it replaced</li><li>Retrained a second version with validation split by person, and compared both</li><li>Exported the model to ONNX for the app and documented the results</li></ul> |
 
-## Credits and licence
+## Acknowledgements and licence
+
+All external code, models and datasets are listed below. Our own work is the application in
+`attendance/`, the scripts in `scripts/`, the tests, the training notebook, and the
+experiments and results reported above.
+
+**AI assistance:** parts of the code, tests and documentation were written with the help of
+Claude (Anthropic), an AI coding assistant. The team chose the approach, ran every
+experiment and checked the results reported here. The **Ask** feature calls Google's Gemini
+at run time.
 
 ### Models
 
