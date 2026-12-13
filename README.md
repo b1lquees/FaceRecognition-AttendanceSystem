@@ -9,7 +9,7 @@ scanning a rotating class code and passing a face check, or at a shared camera b
 Administrators enrol people from the browser, run classes, and export the register as CSV.
 
 Built with Flask, ArcFace (InsightFace models on ONNX Runtime), OpenCV and SQLite.
-704 automated tests run on every push, on Ubuntu and Windows, alongside `ruff` and a Docker
+708 automated tests run on every push, on Ubuntu and Windows, alongside `ruff` and a Docker
 build.
 
 **Live demo:** https://b1lquees-attendance.hf.space (hosted free on Hugging Face Spaces; demo data resets when the Space restarts, and it may take a minute to wake up).
@@ -435,7 +435,7 @@ mode. See [docs/backup-restore.md](docs/backup-restore.md).
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q          # 704 tests, each on a throwaway database
+pytest -q          # 708 tests, each on a throwaway database
 ruff check .
 ```
 
