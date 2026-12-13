@@ -12,6 +12,8 @@ Built with Flask, ArcFace (InsightFace models on ONNX Runtime), OpenCV and SQLit
 704 automated tests run on every push, on Ubuntu and Windows, alongside `ruff` and a Docker
 build.
 
+**Live demo:** https://b1lquees-attendance.hf.space (hosted free on Hugging Face Spaces; demo data resets when the Space restarts, and it may take a minute to wake up).
+
 ![The camera page](docs/screenshots/camera.png)
 
 ## Contents
