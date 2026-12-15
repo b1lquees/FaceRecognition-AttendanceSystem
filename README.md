@@ -12,8 +12,7 @@ Built with Flask, ArcFace (InsightFace models on ONNX Runtime), OpenCV and SQLit
 708 automated tests run on every push, on Ubuntu and Windows, alongside `ruff` and a Docker
 build.
 
-**Live demo:** https://b1lquees-attendance.hf.space (hosted free on Hugging Face Spaces; demo data resets when the Space restarts, and it may take a minute to wake up).
-
+**Live demo:** https://b1lquees-attendance.hf.space 
 ![The camera page](docs/screenshots/camera.png)
 
 ## Contents
@@ -138,16 +137,6 @@ done in 9.3 seconds on an 8-core laptop.
 - Our first validation split put frames of the same person in training and validation, so
   validation looked near-perfect (ACER 0.49%) while the test set gave 7.15%. Splitting by
   person fixed the measurement.
-
-**Limitations:** see [Known limitations](#known-limitations). In short: a video call can
-relay the class code, anti-spoofing needs calibrating per camera and has not been tested
-against printed photos or video replays, recognition is CPU-bound, the ArcFace weights are
-for non-commercial use only, and the **Ask** answers have not been measured for accuracy.
-
-**Possible improvements:** retrain anti-spoofing with webcam images and the app's exact
-resizing (the notebook is ready); try AdaFace, which is designed for low-quality faces;
-require two matching frames and a clear margin over the next-closest person in kiosk mode;
-measure **Ask** on a set of questions with known answers.
 
 ## Features
 
@@ -483,10 +472,7 @@ docs/                   detailed documentation
 - **Anti-spoofing is off until calibrated.** Until then, a photo held up to the camera can
   check that person in. Each camera needs its own threshold.
 - **Phone check-in proves the student can see the classroom screen, not that they are in
-  the room.** A classmate could show the code over a video call. Campus-only networks
-  (`CHECKIN_NETWORKS`), the teacher comparing the register with the room, or kiosk mode
-  reduce this; closing it fully would need presence hardware such as a Bluetooth beacon.
-  Outside a class, phone check-in proves who, not where.
+  the room.** 
 - **Recognition runs in the request thread.** 39 simultaneous check-ins took 9.3 s on
   8 cores; a slower machine or a much larger group would need more cores, a job queue or a
   GPU.
@@ -496,27 +482,6 @@ docs/                   detailed documentation
 - **1:N search grows riskier with more people enrolled.** Measured on LFW, no stranger was
   accepted with up to 100 people enrolled; with 300, a few in a thousand frames were
   ([docs/recognition.md](docs/recognition.md#searching-everyone-enrolled-1n)).
-
-## Roadmap
-
-Done:
-
-- [x] Application factory, browser enrolment, Docker image, CI with a Docker build
-- [x] ArcFace in place of dlib, validated on LFW (1:1) and on galleries of 40 to 300 people (1:N)
-- [x] Class check-in with rotating codes, one-use scans and 1:1 matching
-- [x] One-command HTTPS for phones; load-tested with a full class
-- [x] Our own anti-spoofing model, compared against a pretrained one and tested on the webcam
-- [x] Optional head-turn check (active liveness) for phone check-in
-- [x] Plain-English questions about the register, answered with Gemini
-- [x] Account disabling, automatic database upgrades, photo-quality checks
-
-Next:
-
-- [ ] Turn anti-spoofing on after live calibration on the classroom webcam
-- [ ] Retrain anti-spoofing with the app's exact resizing and webcam images (notebook ready)
-- [ ] A face photo in the repository, used with consent, so CI runs the real-face tests
-- [ ] Ask for two matching frames in a row, and a clear margin over the next-closest person,
-      before kiosk mode names someone
 
 ## Contributions
 
@@ -532,7 +497,7 @@ All external code, models and datasets are listed below. Our own work is the app
 experiments and results reported above.
 
 **AI assistance:** parts of the code, tests and documentation were written with the help of
-Claude (Anthropic), an AI coding assistant. The team chose the approach, ran every
+Claude (Anthropic). The team chose the approach, ran every
 experiment and checked the results reported here. The **Ask** feature calls Google's Gemini
 at run time.
 
